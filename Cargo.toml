@@ -7,6 +7,8 @@ members = ["crates/*"]
 # tag and the CHANGELOG top entry can never drift apart by accident.
 [workspace.package]
 version = "1.0.0"
+# msi wxs generation reads `authors` off each dist-able package.
+authors = ["Eng-Elias"]
 
 # cargo-dist release pipeline (Spec R12 §5.11): pushing a version tag
 # builds archives for the six §6 targets plus the `ait-installer.sh`
@@ -27,8 +29,10 @@ ci = ["github"]
 packages = ["ait", "ait-gui"]
 # §5.11 ships the curl|sh installer; §5.14 (Spec R16) adds the
 # PowerShell twin dist emits as `ait-installer.ps1` /
-# `ait-gui-installer.ps1` for Windows users. No homebrew/npm/msi.
-installers = ["shell", "powershell"]
+# `ait-gui-installer.ps1` for Windows users. `msi` adds the classic
+# Windows setup package per [[bin]] — its WiX templates live in
+# wix/ (`dist generate --mode=msi` owns them). No homebrew/npm.
+installers = ["shell", "powershell", "msi"]
 # gzip archives (ait-<target>.tar.gz): decompresses everywhere the
 # installer runs with no extra tooling; dist's default is .tar.xz.
 unix-archive = ".tar.gz"
@@ -50,6 +54,9 @@ targets = [
 # a dist dry-run on every PR would bill private-repo minutes on `dev`
 # PRs, and our CI policy is main-only (AGENTS.md).
 pr-run-mode = "skip"
+# The wix/main.wxs templates carry hand edits (Start Menu shortcut,
+# ARP icon) — dist must not diff them against the stock template.
+allow-dirty = ["msi"]
 # Guard the pipeline start (tagged commit on main + version agreement,
 # spec us-26/27) and gate `announce` on a smoke test of the published
 # installer — the two supported injection points. The verify-install
