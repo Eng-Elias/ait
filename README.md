@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="logo/ait-logo.svg" alt="AIT logo" width="160">
+</p>
+
 # ait
 
 AIT is a local-first, provider-agnostic, SSH-native AI terminal written in
@@ -54,6 +58,7 @@ agent panel and start a task.
 
 ## Documentation
 
+- [TOUR.md](TOUR.md) — install it, then try every feature hands-on
 - [User guide](docs/user-guide.md) — installation, `settings.toml`,
   providers, execution profiles, SSH, headless mode and `ait ctl`
 - [CHANGELOG.md](CHANGELOG.md) — what shipped in each release

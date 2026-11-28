@@ -1,6 +1,7 @@
 [package]
 name = "ait-gui"
 version.workspace = true
+authors.workspace = true
 edition = "2021"
 license = "MIT OR Apache-2.0"
 description = "AIT's GUI frontend (Spec R13 §5.12): a native desktop window — eframe/egui over wgpu — rendering the same ait-app session model the TUI renders."
@@ -21,6 +22,36 @@ targets = [
     "x86_64-apple-darwin",
     "x86_64-pc-windows-msvc",
 ]
+
+# The `.deb` release artifact — built by `linux-package.yml` with
+# `cargo deb` on the tag job (dist itself has no deb installer). The
+# window's xdg app-id / WM_CLASS is `ait-gui` (pinned in lib.rs's
+# `with_app_id` + winit's argv[0] default), so the desktop file is
+# named to match — GNOME/KDE pair the running window to the menu
+# entry by that id.
+[package.metadata.deb]
+maintainer = "Eng-Elias"
+section = "utils"
+priority = "optional"
+# `$auto` runs dpkg-shlibdeps for the linked libs; webkit2gtk is
+# named explicitly anyway — it's the runtime requirement users most
+# often lack and dpkg's resolver naming it beats a runtime dlopen
+# failure.
+depends = "$auto, libwebkit2gtk-4.1-0"
+# Asset paths are relative to THIS manifest (crates/ait-gui).
+assets = [
+    ["../../target/release/ait-gui", "usr/bin/ait-gui", "755"],
+    ["../../packaging/ait-gui.desktop", "usr/share/applications/ait-gui.desktop", "644"],
+    ["../../packaging/icons/ait-gui-256.png", "usr/share/icons/hicolor/256x256/apps/ait-gui.png", "644"],
+    ["../../packaging/icons/ait-gui-512.png", "usr/share/icons/hicolor/512x512/apps/ait-gui.png", "644"],
+    ["../../packaging/icons/ait-gui.svg", "usr/share/icons/hicolor/scalable/apps/ait-gui.svg", "644"],
+]
+
+[package.metadata.wix]
+upgrade-guid = "5F8F3B23-9B84-4D74-957A-65C874FE5686"
+path-guid = "C330B0A3-8AF9-4E9B-BAC3-8612D2DB280F"
+license = false
+eula = false
 
 [dependencies]
 # The byte-fed terminal core: `KeyEvent`/`Key`/`Modifiers` the key shim
@@ -103,6 +134,13 @@ png = { version = "0.18", optional = true }
 # `cargo tree --target x86_64-pc-windows-msvc`).
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = { version = "0.18", optional = true }
+
+[target."cfg(windows)".build-dependencies]
+# Embeds packaging/icons/ait-gui.ico into ait-gui.exe — the icon the
+# MSI and the Windows taskbar/Add-Remove-Programs list show
+# (winresource 0.1.34 (2026-10-12)). Build-script only; build.rs is a
+# no-op off Windows so the leg stays unconditional.
+winresource = "0.1.34"
 
 [features]
 # `web` (default): the browser pane embeds a `wry` child webview where
