@@ -65,8 +65,10 @@ key = "Ctrl+C"
 [[steps]]
 expect_toast = false
 
+# Output-only markers (std.15): `tr` uppercases what the typed line
+# never contains, so the waits can't pass on the command's echo.
 [[steps]]
-text = "echo INT-OK"
+text = "echo int-ok | tr a-z A-Z"
 
 [[steps]]
 key = "Enter"
@@ -89,7 +91,7 @@ click = "grid"
 expect_pane = "explorer"
 
 [[steps]]
-text = "echo SPEC-BACK"
+text = "echo spec-back | tr a-z A-Z"
 
 [[steps]]
 key = "Enter"
