@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="logo/ait-logo.svg" alt="AIT logo" width="160">
+</p>
+
 # ait
 
 AIT is a local-first, provider-agnostic, SSH-native AI terminal written in
