@@ -71,7 +71,17 @@ pub fn run() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title("ait")
-            .with_inner_size([960.0, 540.0]),
+            .with_inner_size([960.0, 540.0])
+            // The window/taskbar icon — a PNG raster of
+            // `logo/ait-logo-static.svg` (the animated
+            // `ait-logo.svg` is the README mark; window icons are
+            // raster-only). Regenerate with:
+            // `cairosvg logo/ait-logo-static.svg -o logo/ait-icon.png
+            //  -W 256 -H 256`.
+            .with_icon(
+                eframe::icon_data::from_png_bytes(include_bytes!("../../../logo/ait-icon.png"))
+                    .expect("ait-icon.png is a valid PNG"),
+            ),
         // wgpu is the renderer (ADR-0017); `Renderer::Wgpu` is enabled
         // by the manifest's `wgpu` feature.
         renderer: eframe::Renderer::Wgpu,
