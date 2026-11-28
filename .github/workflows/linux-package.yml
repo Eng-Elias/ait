@@ -5,17 +5,20 @@
 # this lives in its own workflow rather than release.yml — dist owns
 # that file (`dist generate` rewrites it).
 #
-# Triggered by the same `v*` tag family release.yml watches: the deb
-# is built and uploaded independently — a failure here must not gate
-# the dist announcement (verify-install only checks dist artifacts).
+# Triggered by the release going live, not the tag push: release.yml's
+# announce job creates the GitHub Release only after every dist build
+# leg finishes, so a tag trigger here would race it. `published` fires
+# the moment the release (or prerelease) exists — the upload can then
+# never beat it, and a failure here can't gate the dist announcement
+# (verify-install only checks dist artifacts).
 
 name: Linux package
 permissions:
   "contents": "write"  # uploading a release asset
 
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
 
 jobs:
   deb:
@@ -47,14 +50,14 @@ jobs:
       - name: Build the .deb
         run: cargo deb -p ait-gui
 
-      # Attach it to the tag's GitHub Release — release.yml's announce
-      # creates the release, so this may legitimately race it; retry
-      # until the release exists.
+      # Attach it to the GitHub Release — it already exists (this
+      # workflow fired on `published`); the short retry only covers
+      # transient propagation of a just-created release.
       - name: Upload the .deb to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          tag="${GITHUB_REF_NAME}"
+          tag="${{ github.event.release.tag_name }}"
           deb="$(ls target/debian/ait-gui_*_amd64.deb | head -1)"
           for i in 1 2 3 4 5 6; do
             if gh release view "$tag" >/dev/null 2>&1; then
