@@ -708,10 +708,14 @@ impl CommandExecutor for UserShellExecutor {
 
 /// The line a typed tier writes: `command` plus the Enter that runs
 /// it — verbatim, the same trust the user's own typing gets (`run`'s
-/// contract: sanitization is the shell's parsing).
+/// contract: sanitization is the shell's parsing). The Enter is `\r`
+/// — the byte `encode_key` emits for Key::Enter and `ctl send`
+/// appends: a POSIX pty's `icrnl` folds it to `\n` anyway, while a
+/// ConPTY/PSReadLine session treats `\n` (Ctrl+J) as no submit at
+/// all, so `\r` is the only byte that runs a line on both.
 fn typed_line(command: &str) -> Vec<u8> {
     let mut typed = command.as_bytes().to_vec();
-    typed.push(b'\n');
+    typed.push(b'\r');
     typed
 }
 
@@ -732,10 +736,10 @@ fn typed_line(command: &str) -> Vec<u8> {
 fn sentinel_line(family: ShellFamily, command: &str, marker: &str) -> String {
     match family {
         ShellFamily::PowerShell => format!(
-            "$global:LASTEXITCODE = $null; {command}; Write-Output \"{marker}=$(if ($null -ne $global:LASTEXITCODE) {{ [int]$global:LASTEXITCODE }} elseif ($?) {{ 0 }} else {{ 1 }})\"\n"
+            "$global:LASTEXITCODE = $null; {command}; Write-Output \"{marker}=$(if ($null -ne $global:LASTEXITCODE) {{ [int]$global:LASTEXITCODE }} elseif ($?) {{ 0 }} else {{ 1 }})\"\r"
         ),
-        ShellFamily::Cmd => format!("{command} & call echo {marker}=%^ERRORLEVEL%\n"),
-        ShellFamily::Posix => format!("{command}; printf '{marker}=%d\\n' $?\n"),
+        ShellFamily::Cmd => format!("{command} & call echo {marker}=%^ERRORLEVEL%\r"),
+        ShellFamily::Posix => format!("{command}; printf '{marker}=%d\\n' $?\r"),
     }
 }
 

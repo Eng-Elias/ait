@@ -487,7 +487,7 @@ fn marks_only_session_types_and_resolves_on_marks() {
     // and the in-band channel saw nothing.
     assert_eq!(
         sent_probe.lock().expect("sent lock").clone(),
-        vec![b"echo hi\n".to_vec()],
+        vec![b"echo hi\r".to_vec()],
         "the typed command is the trace"
     );
     assert!(
