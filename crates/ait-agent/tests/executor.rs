@@ -365,8 +365,8 @@ fn marks_only_run_captures_rows_under_the_real_mark_order() {
     );
     assert_eq!(
         shares.sent(),
-        vec![b"echo hi\n".to_vec()],
-        "the command was typed verbatim — the visible trace"
+        vec![b"echo hi\r".to_vec()],
+        "the command was typed verbatim, Enter as \r — the visible trace"
     );
     assert!(
         shares.commands().is_empty(),
@@ -580,8 +580,8 @@ fn absent_run_reads_sentinel_output_and_exit_code() {
             // The session echoes the typed line, runs it, prints the
             // result line, then redraws the prompt — all raw bytes.
             let mut stream = typed.clone();
-            // The PTY echoes `\n` as `\r\n`.
-            *stream.last_mut().expect("a typed line") = b'\r';
+            // The typed line ends `\r` (the real Enter byte) — the
+            // PTY echoes it as `\r\n`.
             stream.extend_from_slice(b"\noutput line one\r\n__AIT_END_");
             stream.extend_from_slice(&marker[b"__AIT_END_".len()..]);
             stream.extend_from_slice(b"=7\r\nuser@host:~$ ");
@@ -606,7 +606,7 @@ fn absent_run_reads_sentinel_output_and_exit_code() {
         "the sentinel wrap was typed verbatim: {text:?}"
     );
     assert!(
-        text.ends_with("=%d\\n' $?\n"),
+        text.ends_with("=%d\\n' $?\r"),
         "the wrap ends with the $? print and the Enter: {text:?}"
     );
 }
@@ -783,7 +783,7 @@ fn absent_cmd_types_the_cmd_sentinel() {
             "{shell}: the cmd sentinel was typed: {text:?}"
         );
         assert!(
-            text.ends_with("=%^ERRORLEVEL%\n"),
+            text.ends_with("=%^ERRORLEVEL%\r"),
             "{shell}: the escaped expansion, not the parse-time one: {text:?}"
         );
     }

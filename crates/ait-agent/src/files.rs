@@ -1134,6 +1134,10 @@ mod tests {
 
     /// A symlink inside the tree pointing outside it still escapes —
     /// canonicalization catches what lexical normalization cannot.
+    /// unix-only: `std::os::windows::fs::symlink_*` needs privileges a
+    /// CI runner may not hold; the canonicalize path it exercises is
+    /// shared.
+    #[cfg(unix)]
     #[test]
     fn read_files_rejects_symlink_escapes() {
         let (dir, cwd) = tree(&[("inside.txt", "safe")]);
@@ -1375,16 +1379,22 @@ mod tests {
             assert!(error.contains("outside the working directory"), "{error}");
         }
         // A new file under a symlinked directory escapes through
-        // the parent even though the leaf never exists.
-        let outside = tempfile::tempdir().expect("outside dir");
-        std::os::unix::fs::symlink(outside.path(), dir.path().join("linkdir")).expect("symlink");
-        let error = cwd
-            .plan_edits(&args(
-                r#"{"files": [{"path": "linkdir/evil.txt", "content": "y"}]}"#,
-            ))
-            .expect_err("symlinked parent");
-        assert!(error.contains("outside the working directory"), "{error}");
-        assert!(!outside.path().join("evil.txt").exists());
+        // the parent even though the leaf never exists — unix-only
+        // arm: Windows symlink creation needs privileges a CI runner
+        // may not hold, and the canonicalize path is shared anyway.
+        #[cfg(unix)]
+        {
+            let outside = tempfile::tempdir().expect("outside dir");
+            std::os::unix::fs::symlink(outside.path(), dir.path().join("linkdir"))
+                .expect("symlink");
+            let error = cwd
+                .plan_edits(&args(
+                    r#"{"files": [{"path": "linkdir/evil.txt", "content": "y"}]}"#,
+                ))
+                .expect_err("symlinked parent");
+            assert!(error.contains("outside the working directory"), "{error}");
+            assert!(!outside.path().join("evil.txt").exists());
+        }
     }
 
     /// A binary or non-UTF-8 existing file, or `content` holding a
@@ -1668,15 +1678,20 @@ mod tests {
         );
 
         // A symlinked entry resolves to its real root — reads under
-        // either spelling confine to it.
-        let link = parent.path().join("link");
-        std::os::unix::fs::symlink(&shared, &link).expect("symlink");
-        let cwd = bind(&proj, &[entry(&link)]);
-        let via_link = link.join("top.txt");
-        let out = cwd.read_files(&args(&serde_json::json!({"paths": [via_link]}).to_string()));
-        assert!(!out.is_error, "symlink spelling: {:?}", out.text);
-        let out = cwd.read_files(&args(&serde_json::json!({"paths": [top]}).to_string()));
-        assert!(!out.is_error, "real spelling: {:?}", out.text);
+        // either spelling confine to it — unix-only arm: Windows
+        // symlink creation needs privileges a CI runner may not hold,
+        // and the canonicalize path is shared anyway.
+        #[cfg(unix)]
+        {
+            let link = parent.path().join("link");
+            std::os::unix::fs::symlink(&shared, &link).expect("symlink");
+            let cwd = bind(&proj, &[entry(&link)]);
+            let via_link = link.join("top.txt");
+            let out = cwd.read_files(&args(&serde_json::json!({"paths": [via_link]}).to_string()));
+            assert!(!out.is_error, "symlink spelling: {:?}", out.text);
+            let out = cwd.read_files(&args(&serde_json::json!({"paths": [top]}).to_string()));
+            assert!(!out.is_error, "real spelling: {:?}", out.text);
+        }
     }
 
     /// The union's edge: a path under neither the session cwd nor a
