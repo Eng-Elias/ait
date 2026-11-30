@@ -30,8 +30,12 @@ use crate::screen::ScreenState;
 use crate::tempdir::TempDir;
 
 /// Bound on every wait the harness performs: the live-test tier's
-/// generous value (Spec E01 — bounded waits only).
-const WAIT_TIMEOUT: Duration = Duration::from_secs(15);
+/// generous value (Spec E01 — bounded waits only). 45s, not 15: a
+/// cold PowerShell 7/5.1 start on a shared Windows runner (CLR init,
+/// PSReadLine load, profile pass under parallel-test load) can sit
+/// well past 15s before its first prompt byte — every satisfied wait
+/// still returns early, so the only cost is slower failure reports.
+const WAIT_TIMEOUT: Duration = Duration::from_secs(45);
 
 /// Poll interval inside the wait loops (matches `ait-term`'s live tests).
 const WAIT_POLL: Duration = Duration::from_millis(5);

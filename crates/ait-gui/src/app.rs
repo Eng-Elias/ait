@@ -73,7 +73,23 @@ const SCROLLBAR_W: f32 = 8.0;
 /// `pending_band` applies once the band is unchanged this long;
 /// a `request_repaint_after` wakes the frame that applies it even
 /// after the pointer stops (no input, no frame).
-const RESIZE_SETTLE: Duration = Duration::from_millis(120);
+const RESIZE_SETTLE_MS: u64 = 120;
+
+/// The settle the reflow check consults — `RESIZE_SETTLE_MS` unless
+/// `AIT_GUI_RESIZE_SETTLE_MS` overrides it. The override exists for
+/// the e2e legs that assert the pending-transient itself: at 120ms a
+/// dump round-trip on a loaded runner can span the whole settle and
+/// the transient is unobservable — the legs pin it wide instead.
+fn resize_settle() -> Duration {
+    static SETTLE: std::sync::OnceLock<Duration> = std::sync::OnceLock::new();
+    *SETTLE.get_or_init(|| {
+        std::env::var("AIT_GUI_RESIZE_SETTLE_MS")
+            .ok()
+            .and_then(|raw| raw.parse::<u64>().ok())
+            .map(Duration::from_millis)
+            .unwrap_or_else(|| Duration::from_millis(RESIZE_SETTLE_MS))
+    })
+}
 
 /// The app state the pump's drain thread and the UI thread share —
 /// the GUI's `AppState` minus the frontend-local fields. One mutex:
@@ -297,7 +313,7 @@ pub struct GuiApp {
     /// The winsize a resize left pending — a reflow walks each
     /// session's full scrollback, so applying every frame of a window
     /// drag is the resize jank; the band applies once it sits still
-    /// for `RESIZE_SETTLE` instead.
+    /// for `resize_settle()` instead.
     pending_band: Option<(Size, Instant)>,
     /// The cross-frame row-galley cache — one `LayoutJob` per row,
     /// shaped once and reused while the row's plan is unchanged
@@ -530,7 +546,7 @@ impl GuiApp {
                     self.wheel(shared, ctx, unit, delta, hover);
                 }
                 // A viewport resize rides the real path: the window
-                // manager round trip, then the band's `RESIZE_SETTLE`
+                // manager round trip, then the band's `resize_settle()`
                 // debounce — the settle a scenario asserts IS the
                 // production one.
                 crate::test_driver::Injected::Resize(size) => {
@@ -2594,8 +2610,9 @@ impl eframe::App for GuiApp {
         //    winsize resize — settled, not per-frame: a reflow walks
         //    each session's scrollback, so mid-drag reflows are the
         //    resize jank. The band applies once it's still for
-        //    `RESIZE_SETTLE` (a dragged window keeps moving the pending
-        //    value until release, then the repaint timer fires it).
+        //    `resize_settle()` (a dragged window keeps moving the
+        //    pending value until release, then the repaint timer
+        //    fires it).
         let area = ctx.content_rect();
         let regions = chrome_regions(area, self.chrome);
         let font = FontId::monospace(self.metrics.font_px());
@@ -2606,18 +2623,19 @@ impl eframe::App for GuiApp {
             match self.pending_band {
                 Some((pending, since)) if pending == band => {
                     let elapsed = now.saturating_duration_since(since);
-                    if elapsed >= RESIZE_SETTLE {
+                    let settle = resize_settle();
+                    if elapsed >= settle {
                         let session_size = region_session_size(&shared.panes);
                         shared.tabs.resize_all(band, session_size);
                         self.last_band = band;
                         self.pending_band = None;
                     } else {
-                        ctx.request_repaint_after(RESIZE_SETTLE - elapsed);
+                        ctx.request_repaint_after(settle - elapsed);
                     }
                 }
                 _ => {
                     self.pending_band = Some((band, now));
-                    ctx.request_repaint_after(RESIZE_SETTLE);
+                    ctx.request_repaint_after(resize_settle());
                 }
             }
         } else if self
