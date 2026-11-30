@@ -47,6 +47,17 @@ fn run_scenario(path: &Path, bin: &OsStr) {
         );
         return;
     }
+    // The `skip_under_nested_conpty` gate: the scenario's interactive
+    // client deadlocks when its ConPTY nests inside the harness's own
+    // — on Windows `E2e::spawn` always nests, so the scenario can only
+    // run where the outer PTY isn't ConPTY.
+    if scenario.skip_under_nested_conpty && ait_testkit::outer_pty_is_conpty() {
+        eprintln!(
+            "{}: skipped (spawn nests the program's sessions in a ConPTY)",
+            scenario.name(),
+        );
+        return;
+    }
     let mut app = E2e::spawn(scenario.spawn_config(bin)).expect("spawn ait");
     scenario.run(&mut app);
 }

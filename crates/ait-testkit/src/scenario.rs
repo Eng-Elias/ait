@@ -21,6 +21,12 @@
 //!                                # controlling terminal while running
 //! slowmo = 400                   # optional — ms delay after each
 //!                                # input step (watch pacing)
+//! skip_under_nested_conpty = true # optional — the scenario exercises an
+//!                                # interactive console client that emits
+//!                                # nothing when its ConPTY nests inside
+//!                                # another ConPTY (PSReadLine hangs);
+//!                                # the runner skips it when the outer
+//!                                # PTY is a ConPTY — always on Windows
 //!
 //! [[steps]]                      # exactly one verb per step
 //! wait_text = "· sh · — · running"
@@ -123,6 +129,15 @@ pub struct Scenario {
     /// after each input step so a headed run stays readable — see
     /// [`SpawnConfig::slowmo_ms`].
     pub slowmo_ms: u64,
+    /// `skip_under_nested_conpty = true`: the scenario's subject — an
+    /// interactive console client like PowerShell's PSReadLine —
+    /// emits nothing when its ConPTY nests inside another ConPTY (a
+    /// Windows limitation, not an app bug: `cmd` renders fine in the
+    /// same position and the same shell works in a top-level ConPTY,
+    /// which the headless `run_command` legs prove). The runner skips
+    /// the scenario when [`E2e::spawn`]'s outer PTY is itself a
+    /// ConPTY — always on Windows, where every spawned `ait` nests.
+    pub skip_under_nested_conpty: bool,
     /// The ordered steps.
     pub steps: Vec<Step>,
     /// The scenario's name — its file stem, used in failure messages
@@ -314,6 +329,8 @@ struct RawScenario {
     #[serde(default)]
     slowmo: u64,
     #[serde(default)]
+    skip_under_nested_conpty: bool,
+    #[serde(default)]
     steps: Vec<toml::Table>,
 }
 
@@ -376,6 +393,7 @@ impl Scenario {
             env,
             headed: raw.headed,
             slowmo_ms: raw.slowmo,
+            skip_under_nested_conpty: raw.skip_under_nested_conpty,
             steps,
             name,
             source: source.to_string(),

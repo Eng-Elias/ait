@@ -45,7 +45,7 @@ pub use chord::{parse_chord, ChordError};
 pub use command::Command;
 pub use driver::{Authored, Driver, Input, Verdict};
 pub use evidence::{dump_root, panic_text};
-pub use harness::{E2e, SpawnConfig};
+pub use harness::{outer_pty_is_conpty, E2e, SpawnConfig};
 pub use mouse::{MouseButton, MouseEvent};
 pub use probes::{json_string, panel_has_line, sentinel_result, terminal_half, wait_fresh_prompt};
 pub use recording::{text_hash, Op};
