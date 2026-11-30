@@ -1093,13 +1093,23 @@ mod tests {
         serde_json::from_str(json).expect("test args parse")
     }
 
+    /// `display` renders platform separators — `\` on Windows — while
+    /// the assertions spell paths `/`-joined; compare on the
+    /// normalized form so the same expectation holds on both.
+    fn slashed(text: &str) -> String {
+        text.replace(std::path::MAIN_SEPARATOR, "/")
+    }
+
     /// A read inside the tree returns the file, root-relative.
     #[test]
     fn read_files_returns_contents_inside_the_tree() {
         let (_dir, cwd) = tree(&[("note.txt", "hello"), ("src/a.rs", "fn a() {}")]);
         let out = cwd.read_files(&args(r#"{"paths": ["note.txt", "src/a.rs"]}"#));
         assert!(!out.is_error, "{:?}", out.text);
-        assert_eq!(out.text, "note.txt:\nhello\n\nsrc/a.rs:\nfn a() {}");
+        assert_eq!(
+            slashed(&out.text),
+            "note.txt:\nhello\n\nsrc/a.rs:\nfn a() {}"
+        );
     }
 
     /// `..` and absolute escapes are tool errors, and a good path in
@@ -1196,7 +1206,7 @@ mod tests {
         let out = cwd.grep(&args(r#"{"pattern": "TODO"}"#));
         assert!(!out.is_error, "{:?}", out.text);
         assert_eq!(
-            out.text,
+            slashed(&out.text),
             "src/a.rs:2: // TODO: x\nsrc/deep/b.rs:1: // TODO: deeper"
         );
     }
@@ -1206,7 +1216,7 @@ mod tests {
     fn grep_scopes_to_a_confined_subdirectory() {
         let (_dir, cwd) = tree(&[("src/a.rs", "MARK"), ("other/b.rs", "MARK MARK")]);
         let out = cwd.grep(&args(r#"{"pattern": "MARK", "path": "src"}"#));
-        assert_eq!(out.text, "src/a.rs:1: MARK");
+        assert_eq!(slashed(&out.text), "src/a.rs:1: MARK");
         let out = cwd.grep(&args(r#"{"pattern": "MARK", "path": ".."}"#));
         assert!(out.is_error, "{:?}", out.text);
         let out = cwd.grep(&args(r#"{"pattern": "["}"#));
@@ -1230,13 +1240,13 @@ mod tests {
         ]);
         let out = cwd.glob(&args(r#"{"pattern": "**/*.rs"}"#));
         assert!(!out.is_error);
-        assert_eq!(out.text, "src/a.rs\nsrc/deep/b.rs");
+        assert_eq!(slashed(&out.text), "src/a.rs\nsrc/deep/b.rs");
 
         let out = cwd.glob(&args(r#"{"pattern": "src/*.?s"}"#));
-        assert_eq!(out.text, "src/a.rs");
+        assert_eq!(slashed(&out.text), "src/a.rs");
 
         let out = cwd.glob(&args(r#"{"pattern": "*.txt"}"#));
-        assert_eq!(out.text, "note.txt");
+        assert_eq!(slashed(&out.text), "note.txt");
     }
 
     /// `glob` confines `path` and rejects `..`/absolute patterns.
@@ -1338,7 +1348,7 @@ mod tests {
             ))
             .expect("plan");
         assert_eq!(
-            plan.summary(),
+            slashed(&plan.summary()),
             "--- /dev/null\n+++ b/sub/new.txt\n@@ -0,0 +1,2 @@\n+hello\n+world"
         );
         let out = plan.apply();
@@ -1360,7 +1370,7 @@ mod tests {
             ))
             .expect_err("missing parent");
         assert!(error.contains("parent"), "{error}");
-        assert!(error.contains("nope/new.txt"), "{error}");
+        assert!(slashed(&error).contains("nope/new.txt"), "{error}");
     }
 
     /// The confinement rule binds writes the same as reads: `..`
@@ -1900,6 +1910,10 @@ mod tests {
     /// local `regex` dialect's closest remote twin), falls back to
     /// ERE, skips dot-paths and oversized files like the local walk,
     /// and sorts hits `path:line` — the local tool's file order.
+    /// Unix-only: the stub fakes a remote tree out of the local
+    /// tempdir, whose `C:\…` spelling a remote path can never sit
+    /// under — the relativization premise only holds on POSIX roots.
+    #[cfg(unix)]
     #[test]
     fn remote_grep_composes_the_parallel_command_and_sorts_hits() {
         let (dir, cwd) = tree(&[]);
@@ -1949,6 +1963,8 @@ mod tests {
     /// Remote `glob` emits `find | grep -E` under the confined base —
     /// and the translated `**` in the emitted regex is the
     /// zero-or-more-components form the local matcher implements.
+    /// Unix-only, same fake-remote-root reason as `remote_grep`'s.
+    #[cfg(unix)]
     #[test]
     fn remote_glob_composes_find_grep_and_sorts_results() {
         let (dir, cwd) = tree(&[]);

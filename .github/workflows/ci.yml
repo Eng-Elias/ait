@@ -64,7 +64,7 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Test
-        run: cargo test --workspace
+        run: scripts/test-with-flake-treatment.sh --workspace
 
       # ADR-0002: every Cargo.toml dep documents its resolved version +
       # release date in a comment block.
@@ -122,7 +122,7 @@ jobs:
         run: cargo build -p ait-agent --example mcp_fixture
 
       - name: E2E tests
-        run: cargo test -p ait -p ait-testkit
+        run: scripts/test-with-flake-treatment.sh -p ait -p ait-testkit
 
       - name: Upload failure dumps
         if: failure()
@@ -143,8 +143,10 @@ jobs:
   # software adapter `WGPU_ADAPTER_NAME` pins so wgpu can never grab a
   # headless-unusable device. `xdotool` is only for the winit canary
   # (AIT_GUI_E2E_XTEST) — an XTest probe that real input reaches winit,
-  # non-authoritative by design. Failure dumps land under
-  # `target/e2e-failures/` like the PTY suite's.
+  # non-authoritative by design; it self-skips where no viewable
+  # window accepts X focus (run it locally under a real desktop with
+  # AIT_GUI_E2E_XTEST=1 for the authoritative pass). Failure dumps
+  # land under `target/e2e-failures/` like the PTY suite's.
   gui-e2e:
     if: github.event_name == 'push' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
@@ -200,7 +202,7 @@ jobs:
           AIT_GUI_E2E_XTEST: "1"
           WGPU_ADAPTER_NAME: llvmpipe
           WGPU_BACKEND: vulkan
-        run: cargo test -p ait-gui --features test-driver
+        run: scripts/test-with-flake-treatment.sh -p ait-gui --features test-driver
 
       - name: Upload failure dumps
         if: failure()
@@ -268,7 +270,8 @@ jobs:
         run: cargo build --workspace --all-targets
 
       - name: Test
-        run: cargo test --workspace
+        shell: bash
+        run: scripts/test-with-flake-treatment.sh --workspace
 
   # Spec R16 §5.14: the e2e suite's Windows variant. `cargo test -p
   # ait -p ait-testkit` runs the PTY suite — the `platforms` scenario
@@ -300,7 +303,8 @@ jobs:
         run: cargo build -p ait
 
       - name: E2E tests
-        run: cargo test -p ait -p ait-testkit
+        shell: bash
+        run: scripts/test-with-flake-treatment.sh -p ait -p ait-testkit
 
       - name: Upload failure dumps
         if: failure()

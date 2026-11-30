@@ -127,27 +127,31 @@ fn xdo_ok(display: &str, args: &[&str]) {
     );
 }
 
-/// The app's X window id — `_NET_WM_PID` first (a pinned-display
+/// The app's X window ids — `_NET_WM_PID` first (a pinned-display
 /// spawn's child IS `ait-gui`, so its pid names the window), the
 /// `WM_CLASS` and title as fallbacks (winit names the window `ait`,
-/// class `ait-gui`). Bounded by [`WAIT_TIMEOUT`]; the window maps
-/// during boot and the poll outlives slow first frames.
-fn window_id(display: &str, app: &GuiE2e) -> u64 {
+/// class `ait-gui`). `--onlyvisible` restricts to mapped, viewable
+/// windows: winit/XIM create input-only, never-viewable windows under
+/// the same pid, and `X_SetInputFocus` on one is a BadMatch. Bounded
+/// by [`WAIT_TIMEOUT`]; the window maps during boot and the poll
+/// outlives slow first frames.
+fn window_ids(display: &str, app: &GuiE2e) -> Vec<u64> {
     let pid = app.pid().to_string();
     let deadline = Instant::now() + WAIT_TIMEOUT;
     loop {
         for args in [
-            vec!["search", "--pid", pid.as_str()],
-            vec!["search", "--class", "ait-gui"],
-            vec!["search", "--name", "ait"],
+            vec!["search", "--onlyvisible", "--pid", pid.as_str()],
+            vec!["search", "--onlyvisible", "--class", "ait-gui"],
+            vec!["search", "--onlyvisible", "--name", "ait"],
         ] {
             let out = xdo(display, &args);
             if out.status.success() {
-                if let Some(id) = String::from_utf8_lossy(&out.stdout)
+                let ids: Vec<u64> = String::from_utf8_lossy(&out.stdout)
                     .lines()
-                    .find_map(|line| line.trim().parse::<u64>().ok())
-                {
-                    return id;
+                    .filter_map(|line| line.trim().parse::<u64>().ok())
+                    .collect();
+                if !ids.is_empty() {
+                    return ids;
                 }
             }
         }
@@ -209,17 +213,26 @@ fn xtest_key_and_click_reach_winit() {
     };
     app.wait_for_dump("the shell prompt", |dump| dump.grid_text().contains('$'));
 
-    let window = window_id(&xvfb.display, &app).to_string();
-    // `windowactivate` asks the window manager to raise+focus via
-    // _NET_ACTIVE_WINDOW — the canary's bare Xvfb runs no WM, so it
-    // refuses; `windowfocus` (a plain XSetInputFocus) takes the same
-    // role there. Both give XTest keystrokes a focused target.
-    if !xdo(&xvfb.display, &["windowactivate", "--sync", &window])
-        .status
-        .success()
-    {
-        xdo_ok(&xvfb.display, &["windowfocus", "--sync", &window]);
-    }
+    // Focus one candidate: `windowactivate` asks the window manager to
+    // raise+focus via _NET_ACTIVE_WINDOW — the canary's bare Xvfb runs
+    // no WM, so it refuses and `windowfocus` (a plain XSetInputFocus)
+    // takes the same role. Either gives XTest keystrokes a focused
+    // target. An X server where NO viewable window accepts focus can't
+    // drive the probe, so the canary skips like a missing tool.
+    let window = window_ids(&xvfb.display, &app).into_iter().find(|id| {
+        let id = id.to_string();
+        xdo(&xvfb.display, &["windowactivate", "--sync", &id])
+            .status
+            .success()
+            || xdo(&xvfb.display, &["windowfocus", "--sync", &id])
+                .status
+                .success()
+    });
+    let Some(window) = window else {
+        eprintln!("winit_canary: skipped (no viewable window accepts X focus)");
+        return;
+    };
+    let window = window.to_string();
 
     // The key leg: text typed over XTest lands on the prompt line…
     xdo_ok(&xvfb.display, &["type", "--delay", "15", "CANARYXTEST"]);

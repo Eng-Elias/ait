@@ -20,18 +20,8 @@ cargo clippy -p ait-gui --features test-driver --all-targets -- -D warnings
 # owns the list): the parallel suite is the load that trips them, so
 # skip them in the sweep and run each one serially afterwards. A flake
 # that fails serially is a real failure — the gate still goes red.
-flaky_file="$(dirname "$0")/flaky-tests.txt"
-flaky_skips=""
-while read -r crate test_name _; do
-    case "$crate" in ''|'#'*) continue ;; esac
-    flaky_skips="$flaky_skips --skip $test_name"
-done < "$flaky_file"
-# shellcheck disable=SC2086
-cargo test --workspace -- $flaky_skips
-while read -r crate test_name _; do
-    case "$crate" in ''|'#'*) continue ;; esac
-    cargo test -p "$crate" "$test_name" -- --exact --test-threads=1
-done < "$flaky_file"
+# The CI test legs run the same script so both see one protocol.
+"$(dirname "$0")/test-with-flake-treatment.sh" --workspace
 # The CI `gui-e2e` job runs only on the main pipeline — cover it
 # locally where the host has the leg's two needs (xvfb + the webkit
 # stack; docs/running-gui-tests.md). Skip silently elsewhere.
