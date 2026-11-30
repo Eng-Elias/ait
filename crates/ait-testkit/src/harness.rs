@@ -584,6 +584,15 @@ pub(crate) fn env_flag(name: &str) -> bool {
     crate::gui::env_flag(name)
 }
 
+/// Whether [`E2e::spawn`] wraps the spawned program in a ConPTY —
+/// true on Windows, where `portable-pty`'s native backend IS ConPTY.
+/// A spawned program's own PTY sessions then live in a ConPTY nested
+/// inside it, where interactive PowerShell hangs before its first
+/// prompt — `Scenario::skip_under_nested_conpty` reads this.
+pub fn outer_pty_is_conpty() -> bool {
+    cfg!(windows)
+}
+
 /// The headed-mode mirror target: the controlling terminal (`/dev/tty`)
 /// when one is available — so watching works even with `cargo test`'s
 /// captured output — falling back to stderr otherwise.

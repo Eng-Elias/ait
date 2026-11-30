@@ -13,8 +13,16 @@
 # text renders, the previous bare prompt still satisfies `^PS …>$` and
 # a fresh-prompt wait could pass early), then a fresh bare prompt —
 # which renders only after the command finished.
+# `skip_under_nested_conpty`: interactive PowerShell's PSReadLine
+# deadlocks inside a nested ConPTY — the spawned `ait`'s own ConPTY
+# lives in the harness's ConPTY, so pwsh emits no bytes at all
+# (cmd renders fine in the same position). In the product path — ait
+# in a real console — pwsh's ConPTY is top-level and works; the
+# headless run_command e2e legs prove the marks flow there. Kept
+# committed for a harness that can spawn `ait` outside a ConPTY.
 feature = "shell-integration"
 platforms = ["windows"]
+skip_under_nested_conpty = true
 size = [80, 24]
 env = { SHELL = "pwsh" }
 

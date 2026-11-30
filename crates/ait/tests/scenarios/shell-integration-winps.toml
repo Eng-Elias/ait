@@ -7,8 +7,12 @@
 #
 # Same fences as the pwsh leg: `PS <cwd>> ` is the fresh prompt, each
 # command is bracketed by its own echo then a fresh prompt.
+# `skip_under_nested_conpty`: same nested-ConPTY limitation as the
+# pwsh leg — interactive PowerShell deadlocks inside the harness's
+# ConPTY, so the prompt never emits. See shell-integration-pwsh.toml.
 feature = "shell-integration"
 platforms = ["windows"]
+skip_under_nested_conpty = true
 size = [80, 24]
 env = { SHELL = "powershell" }
 

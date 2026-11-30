@@ -210,7 +210,16 @@ fn xtest_key_and_click_reach_winit() {
     app.wait_for_dump("the shell prompt", |dump| dump.grid_text().contains('$'));
 
     let window = window_id(&xvfb.display, &app).to_string();
-    xdo_ok(&xvfb.display, &["windowactivate", "--sync", &window]);
+    // `windowactivate` asks the window manager to raise+focus via
+    // _NET_ACTIVE_WINDOW — the canary's bare Xvfb runs no WM, so it
+    // refuses; `windowfocus` (a plain XSetInputFocus) takes the same
+    // role there. Both give XTest keystrokes a focused target.
+    if !xdo(&xvfb.display, &["windowactivate", "--sync", &window])
+        .status
+        .success()
+    {
+        xdo_ok(&xvfb.display, &["windowfocus", "--sync", &window]);
+    }
 
     // The key leg: text typed over XTest lands on the prompt line…
     xdo_ok(&xvfb.display, &["type", "--delay", "15", "CANARYXTEST"]);
