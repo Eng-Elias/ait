@@ -202,7 +202,15 @@ fn scenarios() {
 /// leg is code-first.
 #[test]
 fn resize_settle_reflows_on_settle_not_per_frame() {
-    let Some(app) = spawn_leg("resize_settle", GuiBinary::Any, Vec::new()) else {
+    // The mid-settle transient is what this leg asserts — pin the
+    // settle wide enough that a dump round-trip on a loaded runner
+    // can't span it (production keeps the 120ms default; 8s leaves
+    // the settled reflow inside the 15s wait bound).
+    let env = vec![(
+        OsString::from("AIT_GUI_RESIZE_SETTLE_MS"),
+        OsString::from("8000"),
+    )];
+    let Some(app) = spawn_leg("resize_settle", GuiBinary::Any, env) else {
         return;
     };
     app.wait_for_dump("the shell prompt", |dump| dump.grid_text().contains('$'));
@@ -294,6 +302,12 @@ fn slowmo_keeps_transients_observable() {
     };
     let mut config = GuiSpawnConfig::new(bin);
     config.slowmo_ms = 400;
+    // The mid-settle transient this leg watches needs a settle wider
+    // than a loaded runner's dump round-trip — see resize_settle.
+    config.env = vec![(
+        OsString::from("AIT_GUI_RESIZE_SETTLE_MS"),
+        OsString::from("8000"),
+    )];
     let Some(app) = GuiE2e::spawn(config).unwrap_or_else(|e| panic!("spawn ait-gui: {e}")) else {
         eprintln!("slowmo_transients: skipped (no display reachable)");
         return;

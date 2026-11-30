@@ -3,8 +3,12 @@
 # a fresh missing path, so the write is hermetic — prints the path it
 # wrote, and exits 0. The overwrite-refusal half needs a second
 # invocation of the same process; it lives at the cli.rs seam.
+# Wide screen: on Windows the harness pins XDG under a deep temp path
+# (`...\ait-e2e-<pid>\xdg-config\ait\settings.toml` ≈ 90 cols) — at 80
+# the printed `wrote <path>` wraps mid-word and `settings.toml` splits
+# across rows, invisible to the row-wise expects.
 feature = "Configurations and providers"
-size = [80, 24]
+size = [140, 24]
 args = ["--init"]
 
 [[steps]]
