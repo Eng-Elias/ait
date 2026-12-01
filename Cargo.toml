@@ -25,8 +25,12 @@ cargo-dist-version = "0.34.0"
 ci = ["github"]
 # `ait` and `ait-gui` are the workspace's two [[bin]]s (Spec R13 §5.12)
 # — the ait-llm `chat` example and ait-testkit are never release
-# artifacts.
+# artifacts. `precise-builds` builds each package individually: dist's
+# --workspace default would compile ait-gui on the musl leg too, and
+# its `web` feature's glib/gtk deps can never satisfy a musl cross —
+# v2.0.0's first tag build died there on `glib-sys`.
 packages = ["ait", "ait-gui"]
+precise-builds = true
 # §5.11 ships the curl|sh installer; §5.14 (Spec R16) adds the
 # PowerShell twin dist emits as `ait-installer.ps1` /
 # `ait-gui-installer.ps1` for Windows users. `msi` adds the classic
