@@ -666,7 +666,7 @@ mod tests {
         let text = catalog.invoke("deploy").expect("invoke");
         assert!(text.starts_with("Run the steps."), "{text}");
         assert!(
-            text.contains(&dir.join("scripts/deploy.sh").display().to_string()),
+            text.contains(&dir.join("scripts").join("deploy.sh").display().to_string()),
             "{text}"
         );
         assert!(

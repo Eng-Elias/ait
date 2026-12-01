@@ -1107,6 +1107,35 @@ fn install_ssh_stub(
         permissions.set_mode(0o755);
         std::fs::set_permissions(&program, permissions).unwrap();
     }
+    // CI flake shield: `execve` on a just-written file can land
+    // `Text file busy` (os error 26) while an external reader still
+    // holds it. Probe-exec the stub here — retrying briefly — so the
+    // flake is paid once at install instead of inside an assertion,
+    // and `select_executor`'s internal `-O check` spawn is covered
+    // too. The probe run itself logs an argv line, so reset the log.
+    #[cfg(unix)]
+    {
+        let mut attempts = 0;
+        loop {
+            match std::process::Command::new(&program)
+                .arg("--probe")
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn()
+            {
+                Ok(mut child) => {
+                    let _ = child.wait();
+                    break;
+                }
+                Err(error) if attempts < 20 && error.raw_os_error() == Some(26) => {
+                    attempts += 1;
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                }
+                Err(error) => panic!("stub probe spawn: {error}"),
+            }
+        }
+        std::fs::write(&log, "").expect("reset argv log after probe");
+    }
     (dir, program, log)
 }
 
