@@ -86,9 +86,12 @@ build problem — point `CARGO_TARGET_DIR` at an ext4 dir
   get no CI; all development checks are local — run `scripts/check.sh`
   before pushing. Its gaps vs the CI suite: the docker SSH e2e
   (`scripts/ssh-e2e.sh run`) — run it when touching §5.9 remote
-  code — and, on hosts lacking xvfb + webkit2gtk-4.1, the `gui-e2e`
-  job; check.sh runs that leg itself where both exist
-  (docs/running-gui-tests.md).
+  code — and the GUI e2e suite, which is local-only (the
+  hosted-runner leg took too long); check.sh runs it where the host
+  has xvfb + webkit2gtk-4.1 (docs/running-gui-tests.md). The
+  msvc workspace leg is likewise local-only — the `windows-e2e`
+  job covers real Windows behavior; run `scripts/check-windows.sh`
+  on Windows-seam changes.
   A draft promotion PR still skips CI; marking it ready runs the suite
   once, and a push during an in-flight run cancels it (`concurrency`).
 - Release (ADR-0015):
