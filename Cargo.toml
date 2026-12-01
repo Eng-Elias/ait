@@ -6,7 +6,7 @@ members = ["crates/*"]
 # inherits via `version.workspace = true` so `ait --version`, the release
 # tag and the CHANGELOG top entry can never drift apart by accident.
 [workspace.package]
-version = "1.0.0"
+version = "2.0.0"
 # msi wxs generation reads `authors` off each dist-able package.
 authors = ["Eng-Elias"]
 
