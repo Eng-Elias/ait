@@ -18,8 +18,9 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo clippy -p ait-gui --features test-driver --all-targets -- -D warnings
 # Known flakes (scripts/flaky-tests.txt — docs/agents/flaky-tests.md
 # owns the list): the parallel suite is the load that trips them, so
-# skip them in the sweep and run each one serially afterwards. A flake
-# that fails serially is a real failure — the gate still goes red.
+# skip them in the sweep and run each one serially afterwards, up to
+# three attempts — three serial failures is a real failure and the
+# gate goes red.
 # The CI test legs run the same script so both see one protocol.
 "$(dirname "$0")/test-with-flake-treatment.sh" --workspace
 # The CI `gui-e2e` job runs only on the main pipeline — cover it

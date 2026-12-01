@@ -2,9 +2,11 @@
 
 PTY/timing-sensitive tests that intermittently fail under `cargo test
 --workspace` parallel load and pass in isolation. `scripts/check.sh`
-skips them in the parallel sweep and re-runs each one serially — the
-sweep red means real breakage; a red serial leg means the flake became
-deterministic or is a real failure.
+skips them in the parallel sweep and re-runs each one serially (up to
+three attempts — a serial leg on a shared CI runner is still a loaded
+box, so a lone serial failure isn't proof of determinism) — the
+sweep red means real breakage; three red serial attempts mean the
+flake became deterministic or is a real failure.
 
 The machine-readable list check.sh consumes is
 `scripts/flaky-tests.txt`; the table below carries the provenance and
@@ -29,7 +31,7 @@ investigate, don't retry-loop the gate hoping for green.
 |---|---|
 | `app::tests::esc_after_the_rewrite_only_cancels_the_suggestion` | fixed in R12 (wait_until wrap); was ~3/8 failures under load |
 | `ait-app tabs::tests::sealed_blocks_surface_once_as_persisted_rows` | open — flake seen R12 (file moved `ait` → `ait-app` in R13) |
-| `shell_integration::bash_blocks_copy_and_inband_roundtrip` | open — flake seen R12, untouched since R05 |
+| `shell_integration::bash_blocks_copy_and_inband_roundtrip` | open — flake seen R12, untouched since R05; failed a *serial* leg on the v1 promotion CI run too (the `Alt+B` copy included the next block's prompt prefix under runner load — `ends_with("\n40")` tripped; passes isolated) |
 | `ait-agent pty::tests::the_agent_shell_arms_the_ssh_policy` | open — flake seen R13-T2 (fails while other test binaries still compile; passes isolated and under a quiet parallel load), file untouched since R09 |
 | `ait-agent pty::tests::prompt_marks_settle_an_injected_shell` | open — flake seen R13-T6 (the `QUIET_WINDOW + SETTLE_POLL * 8` bound tripped under compile load, 718 ms; passes serially and isolated), file untouched since R09 |
 | `ait-agent write_to_pty_first_write_asks_then_the_session_runs_free` | open — flake seen R14-T2 (the third captured request raced the shell's `READ-hello` echo under sweep load, twice; passes isolated twice), file untouched since R10 |
