@@ -44,14 +44,16 @@ for f in /etc/apt/sources.list \
         "$f"
 done
 
-# mirror+file: sources resolve through this list. kernel.org first;
-# archive.ubuntu.com stays as a fallback line for suites the mirror
-# might lag on.
+# mirror+file: sources resolve through this list. Repoint each entry's
+# host at kernel.org — preserving the path tail, so an ARM runner's
+# /ubuntu-ports entry stays a ports tree (a hardcoded /ubuntu broke
+# the v2.0.0 aarch64 leg: the plain ubuntu tree carries no arm64
+# packages) — then keep the original entries as fallbacks.
 if [ -f /etc/apt/apt-mirrors.txt ]; then
-    printf '%s\n' \
-        'http://mirrors.edge.kernel.org/ubuntu' \
-        'http://archive.ubuntu.com/ubuntu' \
-        | $SUDO tee /etc/apt/apt-mirrors.txt >/dev/null
+    {
+        sed -nE 's#^https?://[^/[:space:]]+#http://mirrors.edge.kernel.org#p' /etc/apt/apt-mirrors.txt
+        cat /etc/apt/apt-mirrors.txt
+    } | awk '!seen[$0]++' | $SUDO tee /etc/apt/apt-mirrors.txt >/dev/null
 fi
 
 # Warm the index cache with retries.
