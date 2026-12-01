@@ -43,8 +43,11 @@ for f in /etc/apt/sources.list \
          /etc/apt/sources.list.d/*.list \
          /etc/apt/sources.list.d/*.sources; do
     [ -f "$f" ] || continue
+    # https:// — the ubuntu-26.04 runner image's egress fails every
+    # plain-http mirror fetch ("Downloading mirror file failed" on
+    # every entry, twice on the v2.0.0 promote runs).
     $SUDO sed -i -E \
-        's#https?://([a-z]+\.)?(archive|security)\.ubuntu\.com/#http://mirrors.edge.kernel.org/#g' \
+        's#https?://([a-z]+\.)?(archive|security)\.ubuntu\.com/#https://mirrors.edge.kernel.org/#g' \
         "$f"
 done
 
@@ -54,7 +57,7 @@ done
 # (the originals also remain as fallbacks for the repointed entries).
 if [ -f /etc/apt/apt-mirrors.txt ]; then
     {
-        sed -nE 's#^https?://[^/[:space:]]+(/ubuntu/?)[[:space:]]*$#http://mirrors.edge.kernel.org\1#p' /etc/apt/apt-mirrors.txt
+        sed -nE 's#^https?://[^/[:space:]]+(/ubuntu/?)[[:space:]]*$#https://mirrors.edge.kernel.org\1#p' /etc/apt/apt-mirrors.txt
         cat /etc/apt/apt-mirrors.txt
     } | awk '!seen[$0]++' | $SUDO tee /etc/apt/apt-mirrors.txt >/dev/null
 fi
