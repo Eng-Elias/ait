@@ -23,9 +23,10 @@ cargo clippy -p ait-gui --features test-driver --all-targets -- -D warnings
 # gate goes red.
 # The CI test legs run the same script so both see one protocol.
 "$(dirname "$0")/test-with-flake-treatment.sh" --workspace
-# The CI `gui-e2e` job runs only on the main pipeline — cover it
-# locally where the host has the leg's two needs (xvfb + the webkit
-# stack; docs/running-gui-tests.md). Skip silently elsewhere.
+# The GUI e2e suite is a local-only gate (the hosted-runner leg took
+# too long) — run it where the host has the leg's two needs (xvfb +
+# the webkit stack; docs/running-gui-tests.md). Skip silently
+# elsewhere.
 if command -v xvfb-run >/dev/null 2>&1 \
     && pkg-config --exists webkit2gtk-4.1 2>/dev/null; then
     xvfb-run -a cargo test -p ait-gui --features test-driver --test scenarios
