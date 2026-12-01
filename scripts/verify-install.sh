@@ -167,7 +167,13 @@ export DEBIAN_FRONTEND=noninteractive
 EOF
     cat "$script_dir/fix-apt-mirror.sh"
     cat <<'EOF'
-apt-get -o Acquire::Retries=3 -qq install -y --no-install-recommends curl ca-certificates
+# libwebkit2gtk-4.1-0 is the ait-gui binary's runtime dep — the
+# tarball/installer ships a dynamically linked GUI, so a real Linux
+# host needs the webview runtime (the .deb pulls it automatically).
+# Without it `ait-gui --version` can't even load — v2.0.0's first
+# verify leg proved that.
+apt-get -o Acquire::Retries=3 -qq install -y --no-install-recommends \
+    curl ca-certificates libwebkit2gtk-4.1-0
 EOF
     cat "$work/verify-inner.sh"
 } >"$work/container.sh"
