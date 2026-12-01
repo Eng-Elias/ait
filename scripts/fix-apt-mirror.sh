@@ -9,11 +9,12 @@
 # (`apt-get install musl-tools`) and the dev→main promotion CI's
 # `apt-get install zsh fish` in both the check and e2e jobs.
 #
-# This repoints every apt source — mirror list, one-line .list and
-# deb822 .sources entries — at kernel.org's Ubuntu archive mirror, a
-# different domain carrying the same suites (the /ubuntu or
-# /ubuntu-ports path tail is preserved), then warms the indexes with
-# retries. Afterwards a plain `apt-get install` hits a working
+# This repoints the main-archive apt sources — mirror list, one-line
+# .list and deb822 .sources entries — at kernel.org's Ubuntu archive
+# mirror, a different domain carrying the same suites (the /ubuntu
+# path tail is preserved; ports sources stay on ports.ubuntu.com —
+# kernel.org mirrors no ubuntu-ports tree), then warms the indexes
+# with retries. Afterwards a plain `apt-get install` hits a working
 # mirror — or is already a no-op.
 #
 #   scripts/fix-apt-mirror.sh
@@ -34,24 +35,26 @@ else
 fi
 
 # Country mirrors too ([a-z]+\.) — but not esm.ubuntu.com, whose
-# token-gated trees kernel.org does not mirror.
+# token-gated trees kernel.org does not mirror; and not
+# ports.ubuntu.com — kernel.org carries no ubuntu-ports tree at all
+# (v2.0.0's aarch64 release leg: repointing it 404'd every noble
+# suite), so ARM sources have no alternative host to fail over to.
 for f in /etc/apt/sources.list \
          /etc/apt/sources.list.d/*.list \
          /etc/apt/sources.list.d/*.sources; do
     [ -f "$f" ] || continue
     $SUDO sed -i -E \
-        's#https?://([a-z]+\.)?(archive|security|ports)\.ubuntu\.com/#http://mirrors.edge.kernel.org/#g' \
+        's#https?://([a-z]+\.)?(archive|security)\.ubuntu\.com/#http://mirrors.edge.kernel.org/#g' \
         "$f"
 done
 
-# mirror+file: sources resolve through this list. Repoint each entry's
-# host at kernel.org — preserving the path tail, so an ARM runner's
-# /ubuntu-ports entry stays a ports tree (a hardcoded /ubuntu broke
-# the v2.0.0 aarch64 leg: the plain ubuntu tree carries no arm64
-# packages) — then keep the original entries as fallbacks.
+# mirror+file: sources resolve through this list. Repoint /ubuntu
+# entries' host at kernel.org — nothing else: kernel.org carries no
+# /ubuntu-ports tree, so a ports entry must stay on its original host
+# (the originals also remain as fallbacks for the repointed entries).
 if [ -f /etc/apt/apt-mirrors.txt ]; then
     {
-        sed -nE 's#^https?://[^/[:space:]]+#http://mirrors.edge.kernel.org#p' /etc/apt/apt-mirrors.txt
+        sed -nE 's#^https?://[^/[:space:]]+(/ubuntu/?)[[:space:]]*$#http://mirrors.edge.kernel.org\1#p' /etc/apt/apt-mirrors.txt
         cat /etc/apt/apt-mirrors.txt
     } | awk '!seen[$0]++' | $SUDO tee /etc/apt/apt-mirrors.txt >/dev/null
 fi
