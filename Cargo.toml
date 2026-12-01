@@ -7,11 +7,14 @@ members = ["crates/*"]
 # tag and the CHANGELOG top entry can never drift apart by accident.
 [workspace.package]
 version = "1.0.0"
+# msi wxs generation reads `authors` off each dist-able package.
+authors = ["Eng-Elias"]
 
 # cargo-dist release pipeline (Spec R12 §5.11): pushing a version tag
-# builds tarballs for the five §6 targets plus the `ait-installer.sh`
-# curl|sh installer, publishes the GitHub Release, and announces only
-# after the verify-install gate passes. The generated
+# builds archives for the six §6 targets plus the `ait-installer.sh`
+# curl|sh and `ait-installer.ps1` PowerShell installers, publishes the
+# GitHub Release, and announces only after the verify-install gate
+# passes. The generated
 # .github/workflows/release.yml is refreshed by `dist generate` —
 # never hand-edit it (dist errors on a stale generated file).
 [workspace.metadata.dist]
@@ -20,29 +23,40 @@ version = "1.0.0"
 # curls this version's installer.
 cargo-dist-version = "0.34.0"
 ci = ["github"]
-# `ait` is the workspace's sole [[bin]] — the ait-llm `chat` example
-# and ait-testkit are never release artifacts.
-packages = ["ait"]
-# The shell installer is the only installer §5.11 ships — no
-# homebrew/npm/msi this round.
-installers = ["shell"]
+# `ait` and `ait-gui` are the workspace's two [[bin]]s (Spec R13 §5.12)
+# — the ait-llm `chat` example and ait-testkit are never release
+# artifacts.
+packages = ["ait", "ait-gui"]
+# §5.11 ships the curl|sh installer; §5.14 (Spec R16) adds the
+# PowerShell twin dist emits as `ait-installer.ps1` /
+# `ait-gui-installer.ps1` for Windows users. `msi` adds the classic
+# Windows setup package per [[bin]] — its WiX templates live in
+# wix/ (`dist generate --mode=msi` owns them). No homebrew/npm.
+installers = ["shell", "powershell", "msi"]
 # gzip archives (ait-<target>.tar.gz): decompresses everywhere the
 # installer runs with no extra tooling; dist's default is .tar.xz.
 unix-archive = ".tar.gz"
 # x86_64-musl is the fully static leg (the dep tree is rustls-only, no
 # OpenSSL — Spec R12); aarch64-linux builds natively on the ARM64
 # runner below rather than dist's cargo-zigbuild cross default.
+# x86_64-pc-windows-msvc joins in Round 16 (§5.14); aarch64-windows
+# stays skipped — §5.14 marks it optional, there's no free native
+# runner, and nothing could test it.
 targets = [
     "x86_64-unknown-linux-gnu",
     "x86_64-unknown-linux-musl",
     "aarch64-unknown-linux-gnu",
     "aarch64-apple-darwin",
     "x86_64-apple-darwin",
+    "x86_64-pc-windows-msvc",
 ]
 # "skip" removes the pull_request trigger dist would otherwise emit —
 # a dist dry-run on every PR would bill private-repo minutes on `dev`
 # PRs, and our CI policy is main-only (AGENTS.md).
 pr-run-mode = "skip"
+# The wix/main.wxs templates carry hand edits (Start Menu shortcut,
+# ARP icon) — dist must not diff them against the stock template.
+allow-dirty = ["msi"]
 # Guard the pipeline start (tagged commit on main + version agreement,
 # spec us-26/27) and gate `announce` on a smoke test of the published
 # installer — the two supported injection points. The verify-install

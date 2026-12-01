@@ -31,6 +31,19 @@ subagents.
   dispatch then reports "gate unrun" and the parent runs
   `cargo fmt --all` and `scripts/check.sh` in that worktree
   itself; a ticket that never gated doesn't merge.
+- **ntfs3 target dirs**: the maintainer's dev box keeps worktrees
+  on an ntfs3 mount where `fallocate`/mmap-backed linker output
+  returns EINVAL — `cargo` fails writing binaries and some test
+  artifacts. Point the worktree's `target/` at ext4:
+  `ln -sfn ~/.cache/ait-targets/<ticket> target` (git-ignored);
+  if `rust-lld` still fails on a binary link, run that step with
+  `RUSTFLAGS="-C linker-features=-lld"` (GNU ld). R14 hit this in
+  three tickets independently before it was written down.
+- **PR screenshots**: evidence images go on a sibling
+  `rNN-pr-assets` branch — cut from `origin/dev`, one commit marked
+  "not for merge" — under `docs/pr-evidence/rNN/`; PR bodies embed
+  `github.com/<owner>/<repo>/blob/<sha>/<path>?raw=true`. The
+  assets branch is never merged.
 - **Dispatches are immutable** — a running background subagent
   can't be resumed or messaged mid-flight; front-load every
   pointer at dispatch. An update that lands mid-task rides the
@@ -55,11 +68,20 @@ subagents.
   out and its `target/` on disk — the merge doesn't clean either.
   Remove each ticket's worktree *when it merges*, not at round
   cleanup — sibling target dirs filled the disk mid-gate twice in
-  R11: `git worktree remove ait-worktrees/<ticket>`
-  (`--force` when its untracked `target/` blocks removal) drops the
-  worktree *and* its target dir, then `git branch -D <branch>`;
-  GitHub already deleted the remote branch on merge. Round cleanup
-  verifies `git worktree list` shows none left.
+  R11: `scripts/remove-worktree.sh ait-worktrees/<ticket>` kills
+  leftover e2e children, drops the worktree and its target dir, and
+  deletes the branch (GitHub already deleted the remote side on
+  merge). Run it by hand instead and the steps bite twice:
+  `pkill -f <worktree>` matches the caller's own command line — a
+  chained `git worktree remove <path>` repeats the literal name, so
+  even a bracket-regex pattern still self-matches (R16 hit this 3x;
+  pkill must run in a *standalone* command with no second command
+  naming the worktree) — and an argv pattern can't see Xvfb at all,
+  which is how ~970 stale Xvfb survived R15's removed worktrees
+  holding deleted inodes on a near-full volume (and masquerading as
+  a "process holds the link target" linker failure). Round cleanup
+  verifies `git worktree list` shows none left and
+  `pgrep -fl 'Xvfb|ait-gui'` shows no orphans.
 - **Gate output**: run the gate teed to a log —
   `scripts/check.sh 2>&1 | tee /tmp/gate-<ticket>.log`. Piping to
   `tail` keeps the tail but discards the failure detail a diagnosis
@@ -91,7 +113,9 @@ pointers, restated per dispatch, not re-derived:
   re-explore for it), and the terse report format (what was built,
   tests, gate results, merge state, deviations from the ticket's
   acceptance criteria — required, write "none" — hand-off names for
-  later tickets).
+  later tickets). New surface grown in a crate the spec froze is a
+  deviation — name it in the report; shipping it silently turns it
+  into a review finding (R14's `close_agent_panel`).
 - **Merger/explorer** dispatches stay sparse: the explorer needs only
   the notes-dir path, the spec issue, and the topic list; the merger
   only the two branches and the gate command. The merger skips the
@@ -100,7 +124,14 @@ pointers, restated per dispatch, not re-derived:
   tree on merge (`git diff <tip> <merge-result>` empty); gate only
   when the merge introduces new content (conflict resolution, a
   sibling merged in between). A skipped gate is reported as skipped,
-  not as a pass.
+  not as a pass. A clean git merge can still produce a broken tree:
+  when both sides add fields to the same struct literal — the
+  `Shared`/`GuiApp` fixtures are the recurring seam (R13) — git merges
+  both hunks silently and drops one side's field. Build before
+  declaring the merge clean; never trust the absence of conflict
+  markers on shared struct literals. `cargo fmt --all --check`
+  the merge result too — union hunks merge clean but arrive
+  unformatted (R14's T3 merge).
 - **Flake triage**: a gate failure in a test on
   `docs/agents/flaky-tests.md`'s list is probably load, not your
   change — rerun the named test alone before re-diagnosing; a pass

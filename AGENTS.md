@@ -24,12 +24,14 @@ AIT is a local-first, provider-agnostic AI terminal (TUI) written in Rust.
   in ADR-0003's table, not here:
   `crates/ait-term` — exists (pure byte-fed terminal core);
   `crates/ait` — exists (the TUI);
-  `crates/ait-testkit` — exists (e2e toolkit; dev-dependency only — `docs/testing-toolkit.md`);
+  `crates/ait-testkit` — exists (e2e toolkit incl. the `gui` module driving `ait-gui` over its test-driver socket; dev-dependency only — `docs/testing-toolkit.md`, `docs/using-the-testkit.md`);
   `crates/ait-llm` — exists (provider trait + per-schema IRs/adapters);
   `crates/ait-config` — exists (`settings.toml`, secrets, hot reload);
   `crates/ait-agent` — exists (NL→command, agent mode, execution profiles, transcripts);
   `crates/ait-shell` — exists (OSC 7700 hooks + blocks, shell snippets, ssh);
-  `crates/ait-store` — exists (§5.8 persistence — `rusqlite` facade; ADR-0011).
+  `crates/ait-store` — exists (§5.8 persistence — `rusqlite` facade; ADR-0011);
+  `crates/ait-app` — exists (frontend-agnostic session model both frontends render; ADR-0016);
+  `crates/ait-gui` — exists (eframe/egui-wgpu desktop frontend, §5.12; ADR-0017).
 
 ## Commands
 
@@ -46,6 +48,11 @@ dependency documents its resolved version + release date in a comment,
 ADR-0002 procedure) and `scripts/check-src-hygiene.sh`.
 `rust-toolchain.toml` pins the exact toolchain CI reads it from — bump
 it deliberately, one line per release.
+
+A `rust-lld: failed to open … EINVAL` at the final link on an ntfs3
+workdir is its `prealloc` + near-full-volume `ftruncate` quirk, not a
+build problem — point `CARGO_TARGET_DIR` at an ext4 dir
+(`/tmp/ait-target`) and rerun.
 
 ## Workflow
 
@@ -77,17 +84,27 @@ it deliberately, one line per release.
 - Actions minutes are budgeted (private repo): CI runs on `main` only —
   the `dev`→`main` promotion PR and the post-merge push. PRs to `dev`
   get no CI; all development checks are local — run `scripts/check.sh`
-  before pushing. Its one gap vs the CI suite is the docker SSH e2e
-  (`scripts/ssh-e2e.sh run`) — run it when touching §5.9 remote code.
+  before pushing. Its gaps vs the CI suite: the docker SSH e2e
+  (`scripts/ssh-e2e.sh run`) — run it when touching §5.9 remote
+  code — and the GUI e2e suite, which is local-only (the
+  hosted-runner leg took too long); check.sh runs it where the host
+  has xvfb + webkit2gtk-4.1 (docs/running-gui-tests.md). The
+  msvc workspace leg is likewise local-only — the `windows-e2e`
+  job covers real Windows behavior; run `scripts/check-windows.sh`
+  on Windows-seam changes.
   A draft promotion PR still skips CI; marking it ready runs the suite
   once, and a push during an in-flight run cancels it (`concurrency`).
 - Release (ADR-0015):
   - Checklist: promotion PR `dev`→`main` → CI green → flip the repo
     public → `dist plan --tag=vX.Y.Z` and `dist generate --check`
-    locally (the pre-tag sanity — the plan must list all five
-    targets + `ait-installer.sh`) → `git tag vX.Y.Z <main-sha>` →
-    `git push origin vX.Y.Z` → `release.yml` builds all five targets
-    → `verify-install` gate → announced release.
+    locally (the pre-tag sanity — the plan must list `ait` on all
+    six targets + `ait-installer.sh`/`ait-installer.ps1`, and
+    `ait-gui` on its five glibc/macOS/Windows targets +
+    `ait-gui-installer.sh`/`ait-gui-installer.ps1`; musl stays
+    ait-only) → `git tag vX.Y.Z <main-sha>` →
+    `git push origin vX.Y.Z` → `release.yml` builds `ait` on all six
+    targets and `ait-gui` on its five → `verify-install` gate →
+    announced release.
   - Version bump for later releases: bump `[workspace.package].version`
     in the root manifest, add the `## [x.y.z]` CHANGELOG entry, and
     update the literal `expect_text` in

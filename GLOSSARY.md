@@ -6,6 +6,29 @@ Domain vocabulary for AIT. Use these terms in code, issues and docs.
 - **Session** — one PTY + shell process + its grid and blocks.
 - **Tab** — one session plus its viewport, scroll offset and selection
   state.
+- **Frontend** — one user-facing shell over the session model: the `ait`
+  TUI (ratatui/crossterm), the `ait-gui` desktop binary (eframe/egui on
+  wgpu), or the headless driver. A frontend owns only its native
+  event→`KeyEvent` translation and its paint — it holds no business
+  logic (§1.1, §5.12, ADR-0016).
+- **Session model** — the frontend-agnostic state in `ait-app` that
+  every frontend renders identically: the `TabManager`'s tabs with
+  their grids, blocks, scroll/selection, the agent panel's
+  entries/gates/plan, the pickers, the status line and the ctl
+  surface (§5.12, ADR-0016).
+- **GUI pane** — one `ait-gui`-only auxiliary surface living in the side
+  region beside the grid: the agent panel, the file explorer or the web
+  browser (§5.13). Declared by the `Pane` trait + `PANES` registry in
+  `ait-gui`; `ait-app` knows nothing about panes.
+- **Pane host** — the `ait-gui` side region's ownership contract: it
+  shows exactly one GUI pane at a time, switched by pane chrome or the
+  `Ctrl+Shift+E`/`Ctrl+Shift+B` chords; the agent panel claims the
+  region while open, the `PaneHost` selection on `Shared` is
+  app-global, ephemeral and follows the active tab (§5.13).
+- **Aux pane** — a GUI pane that isn't the agent panel: a `Pane`
+  trait implementation registered in `ait-gui`'s `PANES` (the
+  explorer, the browser), the `SidePane::Aux` half of what the pane
+  host can show (§5.13).
 - **Grid** — the styled cell matrix plus scrollback for a session.
 - **Block** — one command, its output and exit code, delimited by shell hooks.
 - **Shell integration / rc snippet** — the script injected into a shell that
@@ -17,6 +40,10 @@ Domain vocabulary for AIT. Use these terms in code, issues and docs.
   `init_shell`), `Integrated` (`init_shell`/`bootstrapped` seen).
 - **OSC 133** — the standard semantic-prompt sequences marking prompt/command
   boundaries.
+- **ConPTY** — the Windows console's pseudo-terminal (Windows 10 1809+):
+  `portable-pty`'s Windows backend for `ait-term` sessions, through which
+  the same byte stream — OSC 133/7 marks and the OSC 770x hook events —
+  reaches the session model (§5.14, ADR-0020).
 - **Endpoint** — a configured LLM server (`name`, `base_url`, `schema`,
   models).
 - **Endpoint schema** — wire format: `openai_chat_completions`,
@@ -134,12 +161,28 @@ Domain vocabulary for AIT. Use these terms in code, issues and docs.
   `AgentRequest.skills`; the frontend's `LiveSkills` watcher refreshes
   it on changes under either root, keeping last-good copies of
   entries a write left malformed (§5.10.2, ADR-0006).
-- **Control socket** — the per-instance Unix socket a running `ait`
+- **Control socket** — the per-instance local socket a running `ait`
   listens on (`${XDG_RUNTIME_DIR}/ait/<pid>.sock`, else
-  `$TMPDIR/ait-<uid>`; dir `0700`, socket `0600`), drained on the app
-  tick and carrying one single-line JSON request/response per
+  `$TMPDIR/ait-<uid>`, on Unix — dir `0700`, socket `0600`; the
+  `\\.\pipe\ait-<user>-<pid>` named pipe on Windows), drained on the
+  app tick and carrying one single-line JSON request/response per
   connection. `ait ctl <verb>` is its client; `AIT_CTL_SOCKET` —
   exported into every spawned session — names it (§5.10.5).
+- **Test-driver socket** — `ait-gui`'s second, test-only local socket
+  beside the control socket (Spec R15, ADR-0019), compiled only under
+  the off-by-default `test-driver` cargo feature and bound only when
+  `AIT_TEST_DRIVER_SOCKET` names its Unix path or Windows pipe
+  (`ait-driver-<user>-<pid>-<seq>` — the harness's per-spawn
+  counter). Same wire shape as ctl (one
+  single-line JSON request/response per connection); its verbs inject
+  real `egui::Event`s/`RawInput` and answer a versioned JSON **dump**
+  of the state paint draws — grid, panes, browser, explorer, status
+  and the hit-target registry.
+- **Named pipe** — Windows' same-machine IPC transport
+  (`\\.\pipe\<name>`): what the control and test-driver sockets bind
+  on Windows through `interprocess`'s local-socket API
+  (`ait_app::ipc`); its default same-user ACL is the `0600`
+  equivalent (§5.14, ADR-0020).
 - **Scenario** — a declarative TOML test of user-visible behavior.
 - **Recording** — the committed concrete inputs an agent step resolved to.
 - **Driver** — the backing that resolves agent steps.

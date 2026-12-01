@@ -85,7 +85,8 @@ pub struct Skill {
 /// `mcp.json` uses (GLOSSARY's "project-local config layer").
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SkillOrigin {
-    /// Declared under `$XDG_CONFIG_HOME/ait/skills/`.
+    /// Declared under `$XDG_CONFIG_HOME/ait/skills/` (the
+    /// `%APPDATA%\ait\skills\` root on Windows — §5.14).
     User,
     /// Declared under the nearest `.ait/skills/` — shadows a
     /// same-named user skill.
@@ -665,7 +666,7 @@ mod tests {
         let text = catalog.invoke("deploy").expect("invoke");
         assert!(text.starts_with("Run the steps."), "{text}");
         assert!(
-            text.contains(&dir.join("scripts/deploy.sh").display().to_string()),
+            text.contains(&dir.join("scripts").join("deploy.sh").display().to_string()),
             "{text}"
         );
         assert!(

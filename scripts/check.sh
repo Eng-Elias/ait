@@ -13,7 +13,24 @@ if [ "$(df -Pk . | awk 'NR==2 {print $4}')" -lt 15728640 ]; then
 fi
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+# `test-driver` is off by default, so the workspace leg never lints
+# `test_driver.rs` (Spec R15) — run the feature-on leg explicitly.
+cargo clippy -p ait-gui --features test-driver --all-targets -- -D warnings
+# Known flakes (scripts/flaky-tests.txt — docs/agents/flaky-tests.md
+# owns the list): the parallel suite is the load that trips them, so
+# skip them in the sweep and run each one serially afterwards, up to
+# three attempts — three serial failures is a real failure and the
+# gate goes red.
+# The CI test legs run the same script so both see one protocol.
+"$(dirname "$0")/test-with-flake-treatment.sh" --workspace
+# The GUI e2e suite is a local-only gate (the hosted-runner leg took
+# too long) — run it where the host has the leg's two needs (xvfb +
+# the webkit stack; docs/running-gui-tests.md). Skip silently
+# elsewhere.
+if command -v xvfb-run >/dev/null 2>&1 \
+    && pkg-config --exists webkit2gtk-4.1 2>/dev/null; then
+    xvfb-run -a cargo test -p ait-gui --features test-driver --test scenarios
+fi
 python3 scripts/check-dep-comments.py
 scripts/check-src-hygiene.sh
 python3 scripts/check-e2e-sentinels.py

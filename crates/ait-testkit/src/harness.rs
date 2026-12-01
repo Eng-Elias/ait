@@ -30,8 +30,12 @@ use crate::screen::ScreenState;
 use crate::tempdir::TempDir;
 
 /// Bound on every wait the harness performs: the live-test tier's
-/// generous value (Spec E01 — bounded waits only).
-const WAIT_TIMEOUT: Duration = Duration::from_secs(15);
+/// generous value (Spec E01 — bounded waits only). 45s, not 15: a
+/// cold PowerShell 7/5.1 start on a shared Windows runner (CLR init,
+/// PSReadLine load, profile pass under parallel-test load) can sit
+/// well past 15s before its first prompt byte — every satisfied wait
+/// still returns early, so the only cost is slower failure reports.
+const WAIT_TIMEOUT: Duration = Duration::from_secs(45);
 
 /// Poll interval inside the wait loops (matches `ait-term`'s live tests).
 const WAIT_POLL: Duration = Duration::from_millis(5);
@@ -573,13 +577,20 @@ impl Drop for E2e {
     }
 }
 
-/// Truthy `AIT_E2E_*` env-var convention shared by the harness's flags:
-/// unset, empty, `0` or `false` (any case) is off; anything else is on.
+/// Truthy `AIT_E2E_*` env-var convention shared by the harness's flags
+/// — the single implementation is [`crate::gui::env_flag`] (public so
+/// test files share the rule); this is its crate-local spelling.
 pub(crate) fn env_flag(name: &str) -> bool {
-    match std::env::var(name) {
-        Ok(value) => !value.is_empty() && value != "0" && !value.eq_ignore_ascii_case("false"),
-        Err(_) => false,
-    }
+    crate::gui::env_flag(name)
+}
+
+/// Whether [`E2e::spawn`] wraps the spawned program in a ConPTY —
+/// true on Windows, where `portable-pty`'s native backend IS ConPTY.
+/// A spawned program's own PTY sessions then live in a ConPTY nested
+/// inside it, where interactive PowerShell hangs before its first
+/// prompt — `Scenario::skip_under_nested_conpty` reads this.
+pub fn outer_pty_is_conpty() -> bool {
+    cfg!(windows)
 }
 
 /// The headed-mode mirror target: the controlling terminal (`/dev/tty`)

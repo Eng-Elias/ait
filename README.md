@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="logo/ait-logo.svg" alt="AIT logo" width="160">
+</p>
+
 # ait
 
 AIT is a local-first, provider-agnostic, SSH-native AI terminal written in
@@ -15,7 +19,7 @@ round-by-round roadmap.
 Shell installer (Linux and macOS — no Rust toolchain needed):
 
 ```sh
-curl --proto '=https' --tlsv1.2 -sSf https://github.com/Eng-Elias/ait/releases/latest/download/ait-installer.sh | sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/Eng-Elias/ait/releases/latest/download/ait-installer.sh | sh
 ```
 
 The installer verifies the published `.sha256` checksum before running
@@ -54,6 +58,7 @@ agent panel and start a task.
 
 ## Documentation
 
+- [TOUR.md](TOUR.md) — install it, then try every feature hands-on
 - [User guide](docs/user-guide.md) — installation, `settings.toml`,
   providers, execution profiles, SSH, headless mode and `ait ctl`
 - [CHANGELOG.md](CHANGELOG.md) — what shipped in each release

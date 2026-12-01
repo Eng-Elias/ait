@@ -35,6 +35,29 @@ fn scenario_files() -> Vec<PathBuf> {
 /// dropping `E2e` leaves the failure dump under this thread's name.
 fn run_scenario(path: &Path, bin: &OsStr) {
     let scenario = Scenario::load(path).unwrap_or_else(|e| panic!("{e}"));
+    // The `platforms` gate (Spec R16-T8): an excluded scenario skips
+    // loudly rather than spawning `ait` — the file stays committed for
+    // the OSes it targets, and this OS's leg says why it sat out.
+    if !scenario.runs_on_current_platform() {
+        eprintln!(
+            "{}: skipped (platforms = {:?}, this OS is {})",
+            scenario.name(),
+            scenario.platforms(),
+            std::env::consts::OS,
+        );
+        return;
+    }
+    // The `skip_under_nested_conpty` gate: the scenario's interactive
+    // client deadlocks when its ConPTY nests inside the harness's own
+    // — on Windows `E2e::spawn` always nests, so the scenario can only
+    // run where the outer PTY isn't ConPTY.
+    if scenario.skip_under_nested_conpty && ait_testkit::outer_pty_is_conpty() {
+        eprintln!(
+            "{}: skipped (spawn nests the program's sessions in a ConPTY)",
+            scenario.name(),
+        );
+        return;
+    }
     let mut app = E2e::spawn(scenario.spawn_config(bin)).expect("spawn ait");
     scenario.run(&mut app);
 }
@@ -44,8 +67,27 @@ fn run_scenario(path: &Path, bin: &OsStr) {
 /// the message and leaves its dump under its own name.
 #[test]
 fn scenarios() {
+    let mut files = scenario_files();
+    // `AIT_E2E_ONLY=<name>` — run just the scenario(s) whose file stem
+    // contains it (one scenario to iterate on); a miss names the stems.
+    // Mirrors `AIT_GUI_E2E_ONLY` in ait-gui's suite.
+    if let Ok(only) = std::env::var("AIT_E2E_ONLY") {
+        files.retain(|path| {
+            path.file_stem()
+                .is_some_and(|stem| stem.to_string_lossy().contains(&only))
+        });
+        assert!(
+            !files.is_empty(),
+            "AIT_E2E_ONLY={only:?} matched no scenario — the stems are: {}",
+            scenario_files()
+                .iter()
+                .filter_map(|path| path.file_stem().map(|s| s.to_string_lossy().into_owned()))
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+    }
     let mut failures = Vec::new();
-    for path in scenario_files() {
+    for path in files {
         let name = path
             .file_stem()
             .expect("a scenario file has a stem")

@@ -15,3 +15,12 @@ target/
 
 # Agent scratch space — never committed
 .scratch/
+
+# Python bytecode caches (script import side-effects)
+__pycache__/
+
+BUILD_RUNBOOK.md
+manual-tour.md-
+manual-tour.md
+notes-after-maual-testing.md
+

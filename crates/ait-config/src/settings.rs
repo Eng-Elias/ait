@@ -36,6 +36,12 @@ pub struct Settings {
     /// Spec R11).
     #[serde(default)]
     pub input: InputSettings,
+    /// `[gui]` — the ait-gui-only settings (§4.3, §5.13, Spec R14):
+    /// the TUI never reads them but must still parse the table — the
+    /// frontends share one `settings.toml`, and `deny_unknown_fields`
+    /// would otherwise reject the file for both.
+    #[serde(default)]
+    pub gui: GuiSettings,
 }
 
 impl Settings {
@@ -92,6 +98,17 @@ impl Settings {
     ///   is a contradiction, also a load error.
     fn validate(&self) -> Result<(), ConfigError> {
         self.validate_redaction()?;
+        // `input.suggest_trigger`: an empty trigger would arm on every
+        // line and a control character could never be typed — both are
+        // config mistakes, so they surface like every other bad value.
+        if let Some(trigger) = &self.input.suggest_trigger {
+            if trigger.is_empty() || trigger.chars().any(char::is_control) {
+                return Err(ConfigError::at(
+                    "input.suggest_trigger".to_owned(),
+                    "must be non-empty and contain no control characters",
+                ));
+            }
+        }
         // `config_key` -> key path of its first declaration, for duplicate
         // reporting and role-reference lookups.
         let mut declared: BTreeMap<&str, String> = BTreeMap::new();
@@ -309,6 +326,26 @@ pub struct InputSettings {
     /// feature and is a load error today.
     #[serde(default)]
     pub classifier: ClassifierMode,
+    /// The explicit suggestion trigger prefix (§5.4, Spec R04 us-1):
+    /// a submitted input line starting with this text is a
+    /// natural-language command request. `"# "` is the default — a
+    /// shell comment, so a request the suggester declines stays a
+    /// harmless no-op to the shell. `#` heads real shell comments
+    /// though (and pasted scripts), so users who hit the false
+    /// trigger can pick a longer prefix — `"## "` keeps the comment
+    /// property while almost never heading real input; `"? "` or
+    /// `"! "` work too but lose it (an unanswered request submits a
+    /// syntax-error line). Must be non-empty and free of control
+    /// characters.
+    pub suggest_trigger: Option<String>,
+}
+
+impl InputSettings {
+    /// The armed suggestion-trigger prefix — `suggest_trigger` or
+    /// the spec's `"# "` default.
+    pub fn trigger_prefix(&self) -> &str {
+        self.suggest_trigger.as_deref().unwrap_or("# ")
+    }
 }
 
 /// `classifier` under `[input]` (§5.10.4). `Heuristic` is the default;
@@ -326,13 +363,29 @@ pub enum ClassifierMode {
     Off,
 }
 
+/// `[gui]` (§4.3, §5.13, Spec R14) — the ait-gui frontend's settings:
+/// parsed here so the shared `settings.toml` loads for both
+/// frontends, read only by `ait-gui`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct GuiSettings {
+    /// The file-explorer pane's "open in system editor" override —
+    /// wins over `$VISUAL`/`$EDITOR`; unset falls through to the env
+    /// chain, then the platform opener. May carry arguments
+    /// (`"code --goto"`): it's spawned through the shell, never split
+    /// here.
+    pub editor: Option<String>,
+}
+
 /// `[terminal]` (§4.3) — settings applied when spawning NEW sessions.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct TerminalSettings {
     /// Program new sessions spawn; unset falls back to `$SHELL` then
-    /// `/bin/sh` (§5.1).
+    /// the platform shell — `/bin/sh` on unix (§5.1), the `pwsh.exe` →
+    /// `powershell.exe` → `%ComSpec%` probe on Windows (§5.14).
     pub shell: Option<String>,
     /// Scrollback capacity in lines for new sessions.
     pub scrollback_lines: Option<usize>,

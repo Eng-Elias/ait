@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=AIT
+Comment=Local-first AI terminal
+Exec=ait-gui
+Icon=ait-gui
+Terminal=false
+Type=Application
+Categories=System;TerminalEmulator;
+Keywords=terminal;ai;agent;shell;
+StartupNotify=true
+StartupWMClass=ait-gui
