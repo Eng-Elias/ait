@@ -7,6 +7,28 @@ root manifest's `[workspace.package]` (ADR-0015).
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-01
+
+The second release of AIT: the terminal gains a native desktop frontend
+and Windows support, and ships branded installers for both platforms.
+Four rounds (REQUIREMENTS.md §7) landed since 1.0.0:
+
+- GUI frontend (R13): `ait-gui`, a native desktop terminal on
+  eframe/egui + wgpu rendering the same frontend-agnostic `ait-app`
+  session model — tabs, scrollback, blocks and the agent surface with
+  no shell wrapper.
+- GUI panels (R14): a file explorer and an embedded web browser as
+  first-class GUI panels alongside the terminal.
+- GUI automation testing (R15): the test-driver socket — structured
+  screen dumps and input injection for the e2e scenario runner, with
+  failure dumps under `target/e2e-failures/`.
+- Windows support (R16): ConPTY sessions, `cmd`/PowerShell shell
+  integration, Windows path seams and the msvc build leg.
+- Installers & branding: a Windows MSI with Start Menu shortcut and
+  branded exe, a Debian `.deb` with an app-menu entry, the app logo on
+  the window/taskbar and README, and `TOUR.md` — the hands-on install
+  + feature walkthrough.
+
 ## [1.0.0] - 2026-11-06
 
 The first release of AIT: a local-first, provider-agnostic AI terminal —
@@ -41,5 +63,6 @@ endpoint including local servers. Ships twelve rounds (REQUIREMENTS.md
   macOS (ARM + Intel), a checksum-verifying `ait-installer.sh`, and a
   man-page-style `ait --help`.
 
-[Unreleased]: https://github.com/Eng-Elias/ait/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/Eng-Elias/ait/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/Eng-Elias/ait/releases/tag/v2.0.0
 [1.0.0]: https://github.com/Eng-Elias/ait/releases/tag/v1.0.0
