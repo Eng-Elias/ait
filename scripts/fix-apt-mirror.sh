@@ -34,6 +34,19 @@ else
     SUDO=sudo
 fi
 
+# Scheme: https where the CA bundle already exists — the ubuntu-26.04
+# runner image's egress fails every plain-http mirror fetch
+# ("Downloading mirror file failed" on every entry, twice on the
+# v2.0.0 promote runs). A bare ubuntu:24.04 container has no
+# ca-certificates yet, so https fetches fail the handshake before
+# apt can install them — http is correct there (apt still verifies
+# Release signatures; the scheme only transports them).
+if [ -s /etc/ssl/certs/ca-certificates.crt ]; then
+    apt_scheme=https
+else
+    apt_scheme=http
+fi
+
 # Country mirrors too ([a-z]+\.) — but not esm.ubuntu.com, whose
 # token-gated trees kernel.org does not mirror; and not
 # ports.ubuntu.com — kernel.org carries no ubuntu-ports tree at all
@@ -43,11 +56,8 @@ for f in /etc/apt/sources.list \
          /etc/apt/sources.list.d/*.list \
          /etc/apt/sources.list.d/*.sources; do
     [ -f "$f" ] || continue
-    # https:// — the ubuntu-26.04 runner image's egress fails every
-    # plain-http mirror fetch ("Downloading mirror file failed" on
-    # every entry, twice on the v2.0.0 promote runs).
     $SUDO sed -i -E \
-        's#https?://([a-z]+\.)?(archive|security)\.ubuntu\.com/#https://mirrors.edge.kernel.org/#g' \
+        "s#https?://([a-z]+\\.)?(archive|security)\\.ubuntu\\.com/#${apt_scheme}://mirrors.edge.kernel.org/#g" \
         "$f"
 done
 
@@ -57,7 +67,7 @@ done
 # (the originals also remain as fallbacks for the repointed entries).
 if [ -f /etc/apt/apt-mirrors.txt ]; then
     {
-        sed -nE 's#^https?://[^/[:space:]]+(/ubuntu/?)[[:space:]]*$#https://mirrors.edge.kernel.org\1#p' /etc/apt/apt-mirrors.txt
+        sed -nE "s#^https?://[^/[:space:]]+(/ubuntu/?)[[:space:]]*\$#${apt_scheme}://mirrors.edge.kernel.org\\1#p" /etc/apt/apt-mirrors.txt
         cat /etc/apt/apt-mirrors.txt
     } | awk '!seen[$0]++' | $SUDO tee /etc/apt/apt-mirrors.txt >/dev/null
 fi

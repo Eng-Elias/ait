@@ -33,11 +33,13 @@ targets = [
 maintainer = "Eng-Elias"
 section = "utils"
 priority = "optional"
-# `$auto` runs dpkg-shlibdeps for the linked libs; webkit2gtk is
-# named explicitly anyway — it's the runtime requirement users most
-# often lack and dpkg's resolver naming it beats a runtime dlopen
-# failure.
-depends = "$auto, libwebkit2gtk-4.1-0"
+# `$auto` runs dpkg-shlibdeps for the linked libs; the rest are
+# dlopen'd at runtime so dpkg's resolver must name them — a named
+# dep beats a runtime panic: webkit2gtk is the requirement users
+# most often lack, and winit dlopens libxkbcommon-x11 on X11
+# sessions (missing → panic at startup; caught by the v2.0.0-1
+# container verify).
+depends = "$auto, libwebkit2gtk-4.1-0, libxkbcommon-x11-0"
 # Asset paths are relative to THIS manifest (crates/ait-gui).
 assets = [
     ["../../target/release/ait-gui", "usr/bin/ait-gui", "755"],
