@@ -38,6 +38,22 @@ on:
       plan:
         required: true
         type: string
+      # Optional override — unset under workflow_call (falls back to
+      # github.ref_name below); exists so the dispatch trigger can
+      # verify any release with THIS ref's scripts.
+      tag:
+        required: false
+        type: string
+  # Manual verification of an already-published release — e.g. when a
+  # release run's host job raced and skipped the gate. Dispatch on the
+  # default branch (dev): checkout resolves dev's scripts — deliberately
+  # not the tag's, so verify runs with the latest fixes — while `tag`
+  # names which release's assets to exercise.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to verify (e.g. v2.0.0)"
+        required: true
 
 # Read-only: checkout + anonymous release-asset downloads only. The
 # calling job pins the same ceiling via github-custom-job-permissions
@@ -52,7 +68,7 @@ jobs:
       # Tag-push checkout: resolves the tag, so the script version
       # under test is the one shipped by this commit.
       - uses: actions/checkout@v4
-      - run: scripts/verify-install.sh "${{ github.ref_name }}"
+      - run: scripts/verify-install.sh "${{ inputs.tag || github.ref_name }}"
 
   verify-macos:
     runs-on: macos-15
@@ -61,7 +77,7 @@ jobs:
       # --native: no docker daemon on macos runners; the installer
       # lands ait under ~/.cargo/bin, which the script resolves
       # directly rather than relying on PATH.
-      - run: scripts/verify-install.sh --native "${{ github.ref_name }}"
+      - run: scripts/verify-install.sh --native "${{ inputs.tag || github.ref_name }}"
 
   verify-windows:
     runs-on: windows-latest
@@ -70,4 +86,4 @@ jobs:
       # pwsh step shell; the script itself runs the published
       # installer under powershell.exe (5.1) — the stock host.
       - shell: pwsh
-        run: scripts/verify-install.ps1 "${{ github.ref_name }}"
+        run: scripts/verify-install.ps1 "${{ inputs.tag || github.ref_name }}"
