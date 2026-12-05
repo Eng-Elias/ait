@@ -984,7 +984,7 @@ impl Pane for ExplorerPane {
             Vec2::new(list_rect.width(), row_h),
         );
         if up_row.bottom() <= list_rect.bottom() {
-            let hit = ui.interact(up_row, egui::Id::unique(("explorer", "up")), Sense::click());
+            let hit = ui.interact(up_row, egui::Id::unique(("explorer", "up")), Sense::CLICK);
             // `explorer.up` — the pinned `..` row's hit target, so a
             // scenario clicks the parent affordance by name (Spec
             // R15-T4).
@@ -1037,7 +1037,7 @@ impl Pane for ExplorerPane {
             if row.bottom() > list_rect.bottom() {
                 break;
             }
-            let hit = ui.interact(row, egui::Id::unique(("explorer", index)), Sense::click());
+            let hit = ui.interact(row, egui::Id::unique(("explorer", index)), Sense::CLICK);
             // The row's hit targets (Spec R15-T4): content-keyed
             // `explorer.entry.<name>` like `detect.*`'s aliases,
             // `explorer.row.<n>` the ordinal over the visible
