@@ -7,6 +7,18 @@ root manifest's `[workspace.package]` (ADR-0015).
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-05
+
+- fix(gui): keep egui keyboard focus off painted chrome — a `Tab`
+  (shell completion) moved egui's focus onto the tab strip, and the
+  following `Enter` activated the × chip, closing the last tab and
+  exiting the app silently. All painted hit-regions now use the
+  non-focusable `Sense::CLICK`/`DRAG` consts (#244, #245).
+- release tooling: `verify-install.yml` gains `workflow_dispatch` for
+  post-release asset verification; `.deb -2` fixes the
+  `libxkbcommon-x11` runtime dependency; container/apt mirror
+  hardening for the ubuntu-26.04 runners.
+
 ## [2.0.0] - 2026-12-01
 
 The second release of AIT: the terminal gains a native desktop frontend
