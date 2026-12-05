@@ -1314,19 +1314,25 @@ impl GuiApp {
         let bar = tab_chips(rect, &widths);
         let active = shared.tabs.active_index();
         for (index, chip) in bar.tabs.iter().enumerate() {
-            // `click_and_drag`: a release inside the same chip is the
+            // `CLICK | DRAG`: a release inside the same chip is the
             // activate click; a drag released over ANOTHER chip is the
             // reorder — `move_tab` slides the others over, so the chip
             // lands where the pointer dropped it (Spec R13 §5.12).
+            // Every chrome interact uses the non-FOCUSABLE consts —
+            // `Sense::click()` variants let egui's Tab-navigation grab
+            // keyboard focus, and a focused widget reports `clicked()`
+            // on Enter/Space: `cd ..<Tab>` would focus the × chip and
+            // the following Enter "clicked" it — killing the last tab
+            // and exiting the app mid-typing.
             let chip_hit = ui.interact(
                 chip.rect,
                 egui::Id::unique(("tab", index)),
-                Sense::click_and_drag(),
+                Sense::CLICK | Sense::DRAG,
             );
             let close_hit = ui.interact(
                 chip.close,
                 egui::Id::unique(("tab-close", index)),
-                Sense::click(),
+                Sense::CLICK,
             );
             // The registry names mirror the chip's role: the body
             // activates, the "×" closes (Spec R15-T3).
@@ -1383,7 +1389,7 @@ impl GuiApp {
             }
         }
         if let Some(new_rect) = bar.new_tab {
-            let new_hit = ui.interact(new_rect, egui::Id::unique("tab-new"), Sense::click());
+            let new_hit = ui.interact(new_rect, egui::Id::unique("tab-new"), Sense::CLICK);
             shared.hits.register(|| "tab.new".to_owned(), new_rect);
             if new_hit.hovered() {
                 painter.rect_filled(new_rect, 4.0, chrome::FIELD);
@@ -1410,7 +1416,7 @@ impl GuiApp {
         // explorer by default — the same state move the pane's own
         // chord makes, so click and chord can never disagree.
         if let Some(pane_rect) = bar.pane_button {
-            let pane_hit = ui.interact(pane_rect, egui::Id::unique("pane-open"), Sense::click());
+            let pane_hit = ui.interact(pane_rect, egui::Id::unique("pane-open"), Sense::CLICK);
             shared
                 .hits
                 .register(|| "panes.button".to_owned(), pane_rect);
@@ -1454,7 +1460,7 @@ impl GuiApp {
         let Some(tab) = shared.tabs.active_mut() else {
             return;
         };
-        let response = ui.interact(pane, egui::Id::unique("grid"), Sense::click_and_drag());
+        let response = ui.interact(pane, egui::Id::unique("grid"), Sense::CLICK | Sense::DRAG);
         let scroll = tab.scroll_offset();
         // Ctrl+hover detection (Spec R14 §5.13 us-24): while plain
         // Ctrl is held and the pointer is over the grid, the token
@@ -1668,7 +1674,7 @@ impl GuiApp {
             let bar = ui.interact(
                 track,
                 egui::Id::unique("scrollbar"),
-                Sense::click_and_drag(),
+                Sense::CLICK | Sense::DRAG,
             );
             // offset 0 → the bottom of the track; `scrollback` → top.
             let pos = (scrollback - scroll) as f32 / scrollback as f32;
@@ -1873,7 +1879,7 @@ impl GuiApp {
             if chip.right() > bar.right() {
                 break;
             }
-            let hit = ui.interact(chip, egui::Id::unique(("pane-chip", index)), Sense::click());
+            let hit = ui.interact(chip, egui::Id::unique(("pane-chip", index)), Sense::CLICK);
             // `panes.chip.<label>` — the name IS the chip's label
             // (`agent`/`explorer`/…), so a click reads like the UI.
             shared.hits.register(|| format!("panes.chip.{label}"), chip);
@@ -1909,7 +1915,7 @@ impl GuiApp {
             SidePane::Aux(_) => shared.panes.focused(),
         };
         if ui
-            .interact(body, egui::Id::unique("pane-body"), Sense::click())
+            .interact(body, egui::Id::unique("pane-body"), Sense::CLICK)
             .clicked()
         {
             match shown {
@@ -1988,7 +1994,7 @@ impl GuiApp {
         // win the overlap in egui's hit test (last registered =
         // topmost) — registered after, this rect would swallow
         // every verdict/choice click.
-        let body = ui.interact(rect, egui::Id::unique("agent-focus"), Sense::click());
+        let body = ui.interact(rect, egui::Id::unique("agent-focus"), Sense::CLICK);
         // `agent.focus` — the whole body is the focus affordance.
         shared.hits.register(|| "agent.focus".to_owned(), rect);
         {
@@ -2236,7 +2242,7 @@ impl GuiApp {
                             Pos2::new(card.left() + 8.0 + index as f32 * (button_w + 8.0), y),
                             Vec2::new(button_w, line_h),
                         );
-                        let hit = ui.interact(button, id, Sense::click());
+                        let hit = ui.interact(button, id, Sense::CLICK);
                         hits.register(|| name.to_owned(), button);
                         painter.rect_filled(
                             button,
@@ -2284,11 +2290,8 @@ impl GuiApp {
                             Pos2::new(card.left() + 4.0, y),
                             Vec2::new(card.width() - 8.0, line_h),
                         );
-                        let hit = ui.interact(
-                            row,
-                            egui::Id::unique(("agent-ask", index)),
-                            Sense::click(),
-                        );
+                        let hit =
+                            ui.interact(row, egui::Id::unique(("agent-ask", index)), Sense::CLICK);
                         hits.register(|| format!("gate.ask.{index}"), row);
                         let selected = index == ask.selected;
                         if selected || hit.hovered() {
