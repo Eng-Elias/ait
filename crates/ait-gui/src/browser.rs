@@ -578,7 +578,7 @@ impl Pane for BrowserPane {
             let hit = ui.interact(
                 hit_rect,
                 egui::Id::unique(("browser-btn", label)),
-                Sense::click(),
+                Sense::CLICK,
             );
             hits.register(|| format!("browser.{name}"), hit_rect);
             let (bg, fg) = if !enabled {
